@@ -1,0 +1,454 @@
+/* Doomscroll Lectures: the built-in script writer. It runs on the device and needs no AI service.
+   It reads the pasted text, finds the key terms and the sentences that carry the most meaning, and builds the same
+   scene plan the AI writer uses (hook, stakes, promise, concepts, pause-and-guess, example, recap, question) plus a
+   three-question quiz. It writes English and Swedish scaffolding; other languages get English scaffolding.
+   Usage: DSLWriter.write(text, { len, range: [minScenes, maxScenes, seconds], level, tone, mode, focus }) -> lecture object */
+(function (root) {
+  'use strict';
+
+  const STOP_EN = new Set(('a an the and or but if then so of to in on at by for with from as is are was were be been being this that these those it its ' +
+    'they them their there here which who whom whose what when where why how not no yes can could will would should may might must do does did done have ' +
+    'has had having into onto over under about above below between through during before after than too very also just only such each every all any some ' +
+    'most more less many much few other another same own both either neither one two three first second new used use using called known often usually ' +
+    'we you your our he she his her him i me my mine us out up down off again further once because while until although though however therefore thus ' +
+    'like get gets got make makes made way ways thing things lot lots part parts kind kinds type types example examples instance case cases way well even ' +
+    'still yet already around within without across along among per via etc eg ie e g i e also called whether since upon onto toward towards').split(/\s+/));
+  const STOP_SV = new Set(('och att det som en ett är var för på med av inte den till har om de så vi man kan när från eller hur vad vilka vilken ' +
+    'detta denna dessa där här ska skulle blir blev bli också men bara mycket mer mest många olika andra annan sin sina sitt dess deras vara varit ' +
+    'hade efter innan under över mellan genom utan vid alla allt något några varje samma både kallas kallad används använder exempel till exempel').split(/\s+/));
+  const ABBR = /\b(e\.g|i\.e|etc|vs|mr|mrs|ms|dr|prof|fig|no|approx|ca|t\.ex|bl\.a|d\.v\.s|dvs|osv|st|jr|sr|inc|ltd|co)\./gi;
+
+  /* ---------- small text helpers ---------- */
+  const clean = t => String(t || '')
+    .replace(/\r/g, '')
+    .replace(/https?:\/\/\S+/g, ' ')
+    .replace(/\[(\d+[,–-]?\s*)+\]/g, ' ')                       // [1], [2-4]
+    .replace(/\((?:see |cf\. )?(?:fig(?:ure)?|table|chapter|page|p\.)[^)]*\)/gi, ' ')
+    .replace(/[ \t]+/g, ' ');
+  const words = s => (String(s).toLowerCase().match(/[\p{L}\p{N}'’-]+/gu) || []).map(w => w.replace(/^['’-]+|['’-]+$/g, '')).filter(Boolean);
+  const stem = w => w.length > 5 ? w.replace(/(ingly|edly|ments|ment|ness|ions|ion|ings|ing|ies|ied|ers|er|es|ed|ly|s)$/, '') : w.replace(/s$/, '');
+  const cap1 = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+  const titleCase = s => String(s).split(/\s+/).map(w => w.length > 3 || /^[a-z]/i.test(w) ? cap1(w) : w).join(' ');
+  const wc = s => (String(s).match(/\S+/g) || []).length;
+  function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  const DANGLE = /\s+(?:and|or|but|of|to|from|with|the|a|an|by|for|in|on|at|as|that|which|who|whose|its|their|was|were|is|are|be|och|eller|men|av|till|från|med|i|på|som|att|den|det|en|ett|är|var)$/i;
+  const undangle = s => { let t = String(s).replace(/[,;:–-]+$/, '').trim(), prev; do { prev = t; t = t.replace(DANGLE, '').replace(/[,;:–-]+$/, '').trim(); } while (t !== prev); return t; };
+  function cutWords(s, max) {
+    const w = String(s).trim().split(/\s+/); if (w.length <= max + 4) return String(s).trim();
+    let out = w.slice(0, max).join(' ');
+    const lastComma = out.lastIndexOf(','); if (lastComma > out.length * 0.45) out = out.slice(0, lastComma);
+    return undangle(out);
+  }
+  const endDot = s => { s = String(s).trim().replace(/\s+([,.;:!?])/g, '$1'); return /[.!?]$/.test(s) ? s : s + '.'; };
+  function shortPhrase(s, maxChars) {
+    s = String(s).replace(/\s+/g, ' ').trim().replace(/[.!?;:,]+$/, '');
+    if (s.length <= maxChars) return s;
+    const cut = s.slice(0, maxChars + 1); const sp = cut.lastIndexOf(' ');
+    return undangle(sp > maxChars * 0.5 ? cut.slice(0, sp) : s.slice(0, maxChars));
+  }
+
+  /* ---------- sentences ---------- */
+  function sentences(text) {
+    const protect = clean(text).replace(ABBR, m => m.replace(/\./g, '\u0001'));
+    const out = [];
+    for (const block of protect.split(/\n\s*\n|\n(?=\s*(?:[-•*·▪]|\d+[.)])\s)/)) {
+      const flat = block.replace(/\n/g, ' ').replace(/^\s*(?:[-•*·▪]|\d+[.)])\s+/, '').trim();
+      if (!flat) continue;
+      for (let s of flat.split(/(?<=[.!?])\s+(?=[\p{Lu}\p{N}"'(“])/u)) {
+        s = s.replace(/\u0001/g, '.').trim();
+        if (wc(s) >= 4 && /\p{L}/u.test(s)) out.push(s);
+      }
+    }
+    return out.slice(0, 400);
+  }
+
+  /* ---------- formulas: find them, make LaTeX, and say them aloud ---------- */
+  const SUP = { '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9', 'ⁿ': 'n' };
+  const FORMULA = /(?:[\p{L}\p{N}()²³⁴ⁿ^.·×*/+\-−]+\s*){1,8}(?:=|→|->|⇌)\s*(?:[\p{L}\p{N}()²³⁴ⁿ^.·×*/+\-−]+\s*){1,8}/u;
+  function findFormula(s) {
+    const m = String(s).match(FORMULA); if (!m) return null;
+    const f = m[0].trim().replace(/[.,;:]+$/, '');
+    if (!/[=→⇌]|->/.test(f) || f.length < 5 || wc(f) > 14) return null;
+    // needs a symbol-ish side: digits, a single letter, a power or a chemical formula, not just words ("A = the area")
+    if (!/[\d²³^]|(?:^|\s)[a-zA-Z](?:\s|$)|[A-Z][a-z]?\d/.test(f)) return null;
+    return f;
+  }
+  function toLatex(f) {
+    let t = String(f).replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹ⁿ]+/g, m => '^{' + [...m].map(c => SUP[c]).join('') + '}');
+    t = t.replace(/\^(\w+)/g, '^{$1}').replace(/->|→/g, ' \\rightarrow ').replace(/⇌/g, ' \\rightleftharpoons ').replace(/×|·/g, ' \\times ').replace(/−/g, '-');
+    t = t.replace(/\b((?:[A-Z][a-z]?\d*)+)\b/g, w => /[A-Z][a-z]?\d/.test(w) ? w.replace(/([A-Za-z])(\d+)/g, '$1_{$2}') : w);   // CO2 -> CO_{2}
+    return t.replace(/\s+/g, ' ').trim().slice(0, 150);
+  }
+  function speakFormula(f, sv) {
+    let t = String(f).replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹ⁿ]+/g, m => '^' + [...m].map(c => SUP[c]).join(''));
+    const W = sv ? { sq: ' i kvadrat', cube: ' i kubik', pow: ' upphöjt till ', eq: ' är lika med ', plus: ' plus ', minus: ' minus ', times: ' gånger ', arrow: ' blir ', over: ' delat med ' }
+      : { sq: ' squared', cube: ' cubed', pow: ' to the power of ', eq: ' equals ', plus: ' plus ', minus: ' minus ', times: ' times ', arrow: ' gives ', over: ' divided by ' };
+    t = t.replace(/\^2\b/g, W.sq).replace(/\^3\b/g, W.cube).replace(/\^(\w+)/g, W.pow + '$1')
+      .replace(/->|→|⇌/g, W.arrow).replace(/=/g, W.eq).replace(/\+/g, W.plus).replace(/[−]|(?<=\s)-(?=\s)/g, W.minus).replace(/[×·*]/g, W.times).replace(/\//g, W.over);
+    return t.replace(/\s+/g, ' ').trim();
+  }
+
+  /* ---------- the writer ---------- */
+  function write(text, opts) {
+    opts = opts || {};
+    const range = Array.isArray(opts.range) ? opts.range : [8, 9, 60];
+    const all = sentences(text);
+    if (all.length < 2 && wc(text) < 25) throw new Error('Paste at least a paragraph so there is something to explain.');
+    const sents = all.length ? all : [String(text).trim()];
+    const lw = words(text);
+    const svScore = lw.filter(w => STOP_SV.has(w)).length, enScore = lw.filter(w => STOP_EN.has(w)).length;
+    const sv = svScore > enScore * 1.2 && svScore > 4;
+    const STOP = sv ? STOP_SV : STOP_EN;
+    const homework = opts.mode === 'homework';
+
+    /* key terms: phrases of 1-3 content words, scored by how often they appear, with a bonus when the text defines them.
+       Without a dictionary of word classes, the words around a word tell nouns from verbs: a noun often follows "the" or
+       starts a sentence; a verb is often followed by "the". */
+    const DET = sv ? new Set('en ett den det de denna detta dessa sin sitt sina deras dess vår vårt våra'.split(' ')) : new Set('the a an its their this these that his her our your each every'.split(' '));
+    const GENERIC = sv ? new Set('process sätt del resultat exempel ekvation fråga svar metod steg orsak sak saker'.split(' '))
+      : new Set('process way part result example equation question answer method step reason thing overall main key important following number amount kind type form use lot side'.split(' '));
+    const nounish = new Map(), verbish = new Map();
+    const bump = (m, w) => m.set(w, (m.get(w) || 0) + 1);
+    sents.forEach(s => {
+      const toks = (s.match(/[\p{L}\p{N}'’-]+/gu) || []).map(w => w.toLowerCase());
+      let firstContent = true;
+      toks.forEach((w, i) => {
+        const prev = toks[i - 1], next = toks[i + 1];
+        if (prev && DET.has(prev)) bump(nounish, w);
+        if (!STOP.has(w) && firstContent) { bump(nounish, w); firstContent = false; }
+        if (next && DET.has(next) && i > 0) bump(verbish, w);
+        if (!sv && /(?:ed|ing)$/.test(w) && !(prev && DET.has(prev))) bump(verbish, w);
+        if (!sv && i > 0 && /[^s]s$/.test(w) && prev && !STOP.has(prev) && !DET.has(prev) && i <= 3) bump(verbish, w);   // "Gravity pulls"
+      });
+    });
+    const VERBS = new Set(('take make use give find form produce release contain control carry cause change help show keep become begin call come happen include increase decrease reduce ' +
+      'allow create move live grow lead mean need provide require absorb convert break build store transport enter leave travel spread follow pull push fall rise turn ' +
+      'work act react combine depend determine develop describe explain measure consist occur exist remain seem appear affect protect support connect divide multiply ' +
+      'add subtract equal fix fit put set run see look feel know think say tell ask try start stop end open close kill win lose pay buy sell send receive hold bring ' +
+      'get go let eat drink breathe burn heat cool melt freeze boil flow pass reach return hit cut mix separate attract repel reflect emit transform transfer execute ' +
+      'storm proclaim declare rule vote elect fight invade attack defend sign trade check solve write read lean show stand sit lie die born marry found place').split(' '));
+    const IRREG = new Set('began took made gave found became came led meant grew fell rose ran saw knew thought said told held brought got went ate drank built spread kept left lost paid sold sent won wrote stood sat lay died born began begun taken given known shown grown fallen risen seen'.split(' '));
+    const verbForm = w => { if (sv) return /(?:as|ade|ande|ende)$/.test(w) && w.length > 4; if (IRREG.has(w)) return 'inflected'; if (VERBS.has(w)) return 'base';
+      for (const [suf, rep] of [['ies', 'y'], ['es', ''], ['s', ''], ['ed', ''], ['ed', 'e'], ['ing', ''], ['ing', 'e'], ['d', '']]) if (w.endsWith(suf) && VERBS.has(w.slice(0, -suf.length) + rep)) return 'inflected';
+      if (/^(\w+?)(\w)\2(?:ed|ing)$/.test(w) && VERBS.has(w.replace(/(\w)\1(?:ed|ing)$/, '$1'))) return 'inflected';
+      return false; };
+    const before = new Map(), seen = new Map();
+    sents.forEach(s => { const toks = (s.match(/[\p{L}\p{N}'’-]+/gu) || []).map(w => w.toLowerCase()); toks.forEach((w, i) => { bump(seen, w); if (toks[i + 1] && !STOP.has(toks[i + 1]) && !DET.has(toks[i + 1]) && !/^\d/.test(toks[i + 1])) bump(before, w); }); });
+    const modifier = w => (seen.get(w) || 0) >= 2 && (before.get(w) || 0) / seen.get(w) >= 0.8;
+    const subjectOf = sentence => {
+      const toks = (String(sentence).match(/[\p{L}\p{N}'’-]+/gu) || []); const out = [];
+      for (let i = 0; i < toks.length && out.length < 4; i++) {
+        const w = toks[i], lw = w.toLowerCase();
+        if (!out.length && DET.has(lw)) continue;
+        if (STOP.has(lw) || DET.has(lw) || verbForm(lw) || /\d/.test(w)) break;
+        out.push(w);
+      }
+      return out.join(' ');
+    };
+    const subj0 = subjectOf(sents[0] || ''), subj0Key = words(subj0).filter(w => !STOP.has(w)).map(stem).join(' ');
+    const heading = (() => {
+      const first = String(text).trim().split('\n')[0].trim();
+      if (first.length <= 60 && wc(first) <= 7 && !/[()]/.test(first) && !/[,;]/.test(first) && (first.length < String(text).trim().length)) return first;
+      const lead = (String(text).trim().match(/^[^.!?\n]{3,60}[.!?]?/) || [''])[0].trim();
+      const lw2 = words(lead);
+      if (lw2.length >= 1 && lw2.length <= 6 && !lw2.some(w => verbForm(w) || /^(?:is|are|was|were|är|var)$/.test(w)) && /[.]$/.test(lead)) return lead;
+      return '';
+    })();
+    const headWords = new Set(words(heading).filter(w => !STOP.has(w)).map(stem));
+    const phraseCount = new Map(), firstSeen = new Map(), variants = new Map();
+    const display = { has: k => variants.has(k), set: (k, v) => { if (!variants.has(k)) variants.set(k, new Map([[v, 1]])); }, get: k => {
+      const m = variants.get(k); if (!m) return undefined; let best = null, bv = -1; m.forEach((c, v) => { if (c > bv) { best = v; bv = c; } }); return best; } };
+    sents.forEach((s, si) => {
+      const toks = (s.match(/[\p{L}\p{N}'’-]+/gu) || []);
+      for (let i = 0; i < toks.length; i++) {
+        for (let n = 1; n <= 3 && i + n <= toks.length; n++) {
+          const span = toks.slice(i, i + n), low = span.map(w => w.toLowerCase());
+          if (STOP.has(low[0]) || STOP.has(low[n - 1]) || low.some(w => /^\d+$/.test(w) || w.length < 2)) continue;
+          if (n === 3 && STOP.has(low[1]) && low[1] !== (sv ? 'av' : 'of')) continue;
+          if (n === 2 && (STOP.has(low[1]) || STOP.has(low[0]))) continue;
+          if (n === 1 && (low[0].length < 4 || STOP.has(low[0]))) continue;
+          const key = low.map(stem).join(' ');
+          phraseCount.set(key, (phraseCount.get(key) || 0) + 1);
+          if (!firstSeen.has(key)) firstSeen.set(key, si);
+          // a capital that only starts the sentence doesn't count as the term's spelling
+          const spelled = i === 0 && /^\p{Lu}\p{Ll}/u.test(span[0]) ? [span[0].toLowerCase(), ...span.slice(1)].join(' ') : span.join(' ');
+          const vm = variants.get(key) || new Map(); vm.set(spelled, (vm.get(spelled) || 0) + (i === 0 ? 0.5 : 1)); variants.set(key, vm);
+        }
+      }
+    });
+    const DEF = sv ? /^(?:en |ett |den |det )?(.{3,48}?)\s+(?:är|kallas|betyder|innebär|beskriver)\s+(.{6,})$/i
+      : /^(?:an? |the )?(.{3,48}?)\s+(?:is|are|means|refers to|is called|are called|is known as|describes|is defined as)\s+(.{6,})$/i;
+    const PREP = sv ? /^(?:i|på|under|efter|före|när|om|av|med|för|vid|sedan)\b/i : /^(?:in|on|at|during|after|before|when|if|by|for|with|from|since|while|as|so|then)\b/i;
+    const defs = new Map();     // term key -> definition sentence index
+    sents.forEach((s, si) => {
+      const m = s.match(DEF); if (!m) return;
+      const subj = m[1].replace(/^[^\p{L}]+/u, '').trim(); if (wc(subj) > 4 || wc(subj) < 1 || PREP.test(subj) || /\d/.test(subj)) return;
+      if (findFormula(m[2]) || /^(?:also|not|very|often|usually|mainly|the same|a lot)\b/i.test(m[2])) return;
+      const key = words(subj).filter(w => !STOP.has(w)).map(stem).join(' ');
+      if (key && !defs.has(key)) { defs.set(key, si); phraseCount.set(key, (phraseCount.get(key) || 0) + 2); if (!display.has(key)) { display.set(key, subj); firstSeen.set(key, si); } }
+    });
+    const scored = [...phraseCount.entries()].map(([k, c]) => {
+      const parts = k.split(' '), n = parts.length, disp = display.get(k) || k, lowDisp = disp.toLowerCase().split(' ');
+      let sc = c * (1 + 0.6 * (n - 1)) * (defs.has(k) ? 2.2 : 1);
+      if (c < 2 && !defs.has(k)) sc *= 0.35;
+      if (parts.some(w => headWords.has(w))) sc *= 2;
+      if (subj0Key && (k === subj0Key || (n === 1 && subj0Key.split(' ').pop() === k))) sc *= 2.5;
+      if (homework && /\b(?:theorem|law|rule|formula|principle|equation|method|sats|satsen|lag|lagen|regel|regeln|formel|formeln)\b/i.test(disp)) sc *= 4;
+      const head = lowDisp[n - 1];
+      if (GENERIC.has(head) || GENERIC.has(lowDisp[0])) sc *= 0.3;
+      if (n === 1) {
+        const w = lowDisp[0], nn = nounish.get(w) || 0, vv = verbish.get(w) || 0, vf = verbForm(w);
+        sc *= (1 + 0.4 * Math.min(nn, 4)) * (vv > nn ? 0.3 : 1);
+        if (vf === 'inflected' || (vf && sv)) sc *= 0.2; else if (vf === 'base' && nn < 1) sc *= 0.5;
+        if (modifier(w)) sc *= 0.35;
+        if (!sv && /(?:ive|ous|ful|less|able|ible|ly)$/.test(w) && !nn) sc *= 0.4;
+      } else {
+        if ((verbish.get(head) || 0) > (nounish.get(head) || 0)) sc *= 0.4;
+        if (verbForm(lowDisp[0])) sc *= 0.2;
+        if (lowDisp.slice(1).some(w => { const vf = verbForm(w); return vf === 'inflected' || (vf === 'base' && !(nounish.get(w) || 0)); })) sc *= 0.2;
+        if (!sv && /(?:al|ive|ous|ic|ful|less|able|ible)$/.test(head)) sc *= 0.3;
+        if (n === 3 && c < 2) sc *= 0.3;
+      }
+      return { key: k, disp, sc, first: firstSeen.get(k), count: c };
+    }).sort((a, b) => b.sc - a.sc || a.first - b.first);
+    // a phrase that covers at least half the uses of one of its words stands in for that word ("right triangle", not "right")
+    const byKey = new Map(scored.map(t => [t.key, t]));
+    for (const t of scored) {
+      const ws = t.key.split(' '); if (ws.length < 2 || t.count < 2) continue;
+      for (const w of ws) { const single = byKey.get(w); if (single && t.count >= 0.5 * single.count && t.sc < single.sc) { t.sc = single.sc * 1.01; single.sc *= 0.5; } }
+    }
+    scored.sort((a, b) => b.sc - a.sc || a.first - b.first);
+    const terms = [];
+    const floor = scored.length ? scored[0].sc * 0.12 : 0;
+    for (const t of scored) {
+      if (terms.length >= 8) break;
+      t.strong = t.sc >= floor;
+      if (terms.some(u => (' ' + u.key + ' ').includes(' ' + t.key + ' ') || (' ' + t.key + ' ').includes(' ' + u.key + ' '))) continue;
+      terms.push(t);
+    }
+    let topic = terms[0] ? terms[0].disp : (sv ? 'det här ämnet' : 'this topic');
+    const lowerFirst = t => /^\p{Lu}\p{Ll}+(?:\s|$)/u.test(t) && !/^(?:I|[A-ZÅÄÖ]{2,})\b/.test(t) && words(t).length > 1 ? t.charAt(0).toLowerCase() + t.slice(1) : t;
+    let subject = '';
+    if (heading) subject = lowerFirst(heading.replace(/[.:]+$/, ''));
+    else if (terms[0] && subj0 && wc(subj0) >= 2 && (' ' + subj0Key + ' ').includes(' ' + terms[0].key + ' ')) {
+      const det = /^the\s/i.test(sents[0]) && !sv ? 'the ' : '';
+      subject = det + subj0;
+    }
+    if (subject) topic = subject;
+    if (homework) { const mi = terms.findIndex(t => /\b(?:theorem|law|rule|formula|principle|equation|method|sats|satsen|lag|lagen|regel|regeln|formel|formeln)\b/i.test(t.disp)); if (mi > 0) { const [m] = terms.splice(mi, 1); m.strong = true; terms.unshift(m); } }
+    const strong = terms.filter(t => t.strong);       // weaker terms only serve as wrong answers in the quiz
+    const termOf = s => { const ws = words(s).map(stem).join(' '); return strong.find(t => (' ' + ws + ' ').includes(' ' + t.key + ' ')); };
+
+    /* sentence ranking: shared content words between sentences (a light TextRank), plus bonuses */
+    const bags = sents.map(s => new Set(words(s).filter(w => !STOP.has(w) && w.length > 2).map(stem)));
+    const N = sents.length; let rank = new Array(N).fill(1);
+    if (N > 2) {
+      const W = bags.map((a, i) => bags.map((b, j) => { if (i === j || !a.size || !b.size) return 0; let o = 0; a.forEach(w => { if (b.has(w)) o++; }); return o / (Math.log(a.size + 1) + Math.log(b.size + 1)); }));
+      const out = W.map(r => r.reduce((x, y) => x + y, 0) || 1);
+      for (let it = 0; it < 24; it++) rank = rank.map((_, i) => 0.15 + 0.85 * W.reduce((acc, row, j) => acc + (row[i] ? row[i] * rank[j] / out[j] : 0), 0));
+    }
+    const focusWords = new Set(words(opts.focus || '').filter(w => !STOP.has(w)).map(stem));
+    const score = sents.map((s, i) => {
+      const n = wc(s);
+      let v = rank[i] * (1 + (termOf(s) ? 0.6 : 0) + ([...defs.values()].includes(i) ? 0.6 : 0) + (i < Math.max(2, N * 0.15) ? 0.3 : 0));
+      if (focusWords.size) { let hit = 0; bags[i].forEach(w => { if (focusWords.has(w)) hit++; }); v *= 1 + hit; }
+      if (n > 45) v *= 0.6; if (n < 6) v *= 0.6; if (/\?$/.test(s) && !homework) v *= 0.5;
+      return v;
+    });
+
+    /* narration from a source sentence: spoken, short, no symbols */
+    const formulaOf = new Map();
+    const speakable = (s, maxW) => {
+      let t = String(s).replace(/\([^)]{0,80}\)/g, ' ').replace(/\[[^\]]{0,80}\]/g, ' ').replace(/["“”]/g, '').replace(/\s+/g, ' ').trim();
+      const f = findFormula(t); if (f) t = t.replace(f, speakFormula(f, sv));
+      t = t.replace(/%/g, sv ? ' procent' : ' percent').replace(/&/g, sv ? ' och ' : ' and ').replace(/\s*[;:]\s*/g, ', ').replace(/\s+/g, ' ');
+      return endDot(cutWords(t, maxW));
+    };
+
+    const isAre = t => /(?:[^su]s|ies|ae|ia)$/i.test(String(t).trim().split(/\s+/).pop()) && !/(?:ss|us|is|sis)$/i.test(String(t)) ? 'are' : 'is';
+    const [minS, maxS, secs] = range;
+    const wordBudget = Math.round(secs * 2.5);
+    const fixed = 6;                                            // hook, stakes, promise, guess, recap, question
+    let nConcepts = Math.max(1, Math.min(maxS - fixed - 1, Math.max(minS - fixed - 1, Math.round((wordBudget - 70) / 20))));
+    const scenes = [];
+    const T = sv ? {
+      hookQ: t => 'Vad är egentligen ' + t + '?', hookBig: t => shortPhrase('Vad är ' + t, 39) + '?',
+      hookSay: t => 'Vet du vad ' + t + ' egentligen är? Om en minut gör du det.',
+      stakes: t => 'Förstår du ' + t + ' blir resten av ämnet mycket lättare.',
+      loop: (a, b) => 'När vi är klara kan du förklara ' + a + (b ? ' och ' + b : '') + ' med egna ord.',
+      predict: t => t ? 'Pausa och gissa: vad tror du att ' + t + ' är?' : 'Pausa och gissa: vad tror du kommer härnäst?',
+      exampleLead: 'Så här ser det ut i praktiken: ',
+      recapSay: (a, b, c) => 'Snabb sammanfattning: ' + [a, b, c].filter(Boolean).join(', ') + '.',
+      question: t => 'Kan du nu förklara vad ' + t + ' är?',
+      quizWhich: d => 'Vilket begrepp passar beskrivningen: "' + d + '"?',
+      quizBlank: s => 'Fyll i luckan: ' + s,
+      recallQ: t => 'Förklara med egna ord vad ' + t + ' är.',
+      deeper: t => 'Mer om ' + t,
+      focus: t => 'Förklara ' + t + ' mer ingående, med texten som sammanhang.',
+      hwHook: 'Kör du fast på uppgiften? Vi knäcker metoden tillsammans.', hwBig: 'Vi knäcker den',
+      hwStakes: 'Kan du metoden kan du lösa alla uppgifter av den här typen.',
+      hwLoop: 'När vi är klara vet du precis hur du ska börja.',
+      hwGiven: 'Börja med att skriva upp vad uppgiften ger dig och vad den frågar efter.',
+      hwRule: t => 'Uppgiften handlar om ' + t + '. Tänk på vad ' + t + ' betyder innan du räknar.',
+      hwPredict: 'Pausa och gissa: vilken regel passar den här uppgiften?',
+      hwExample: 'Skriv upp regeln, sätt in dina värden och räkna ett steg i taget. Kontrollera sedan att svaret är rimligt.',
+      hwRecap: ['Vad ges, vad frågas', 'Välj rätt regel', 'Kontrollera svaret'],
+      hwQuestion: 'Prova nu din egen uppgift. Vad är ditt första steg?',
+      hwQuizQ: 'Vad ska du göra först i en sådan här uppgift?',
+      hwQuizOpts: ['Skriva upp vad som ges och vad som frågas', 'Gissa svaret direkt', 'Hoppa till sista steget', 'Kopiera siffrorna utan att läsa'],
+      hwWhy: 'Med givna värden och frågan framför dig ser du vilken regel som passar.',
+      hwRecallQ: 'Förklara med egna ord hur du angriper en sådan här uppgift.',
+      hwRecallA: 'Jag skriver upp vad som ges och vad som frågas, väljer regeln, räknar steg för steg och kontrollerar svaret.',
+      given: 'Givet', asked: 'Sökt', steps: 'Steg', recapTitle: 'Sammanfattning', exampleTitle: 'Exempel'
+    } : {
+      hookQ: t => 'What ' + isAre(t) + ' ' + t + ', really?', hookBig: t => shortPhrase('What ' + isAre(t) + ' ' + t, 39) + '?',
+      hookSay: t => 'Do you actually know what ' + t + ' ' + isAre(t) + '? In a minute, you will.',
+      stakes: t => 'Once you get ' + t + ', the rest of this topic gets much easier.',
+      loop: (a, b) => 'By the end, you will be able to explain ' + a + (b ? ' and ' + b : '') + ' in your own words.',
+      predict: t => t ? 'Pause and guess: what do you think ' + t + ' ' + isAre(t) + '?' : 'Pause and guess: what do you think comes next?',
+      exampleLead: 'Here is how it plays out: ',
+      recapSay: (a, b, c) => 'Quick recap: ' + [a, b, c].filter(Boolean).join(', ') + '.',
+      question: t => 'So, can you explain what ' + t + ' ' + isAre(t) + '?',
+      quizWhich: d => 'Which term matches this description: "' + d + '"?',
+      quizBlank: s => 'Fill in the blank: ' + s,
+      recallQ: t => 'In your own words, explain what ' + t + ' ' + isAre(t) + '.',
+      deeper: t => 'More about ' + t,
+      focus: t => 'Explain ' + t + ' in more depth, using the source as context.',
+      hwHook: 'Stuck on this task? Let us crack the method together.', hwBig: 'Let us crack it',
+      hwStakes: 'Once you know the method, you can solve every task like this one.',
+      hwLoop: 'By the end, you will know exactly how to start.',
+      hwGiven: 'First, write down what the task gives you and what it asks for.',
+      hwRule: t => 'This task is about ' + t + '. Remind yourself what ' + t + ' means before you calculate.',
+      hwPredict: 'Pause and guess: which rule fits this task?',
+      hwExample: 'Write down the rule, put in your values and work one step at a time. Then check that the answer makes sense.',
+      hwRecap: ['Given and asked', 'Pick the right rule', 'Check your answer'],
+      hwQuestion: 'Now try your own task the same way. What is your first step?',
+      hwQuizQ: 'What should you do first in a task like this?',
+      hwQuizOpts: ['Write down what is given and what is asked', 'Guess the answer straight away', 'Skip to the last step', 'Copy the numbers without reading'],
+      hwWhy: 'With the given values and the question in front of you, you can see which rule fits.',
+      hwRecallQ: 'In your own words, explain how you approach a task like this.',
+      hwRecallA: 'I write down what is given and what is asked, pick the rule, work step by step and check the answer.',
+      given: 'Given', asked: 'Asked', steps: 'Steps', recapTitle: 'Recap', exampleTitle: 'Example'
+    };
+    const tName = t => (t && t.disp) || topic;
+    const lowName = tName;
+    const POSES_CONCEPT = ['point', 'idle', 'point', 'happy', 'point', 'idle'];
+
+    let quiz = [], deeper = null, title;
+    if (homework) {
+      title = shortPhrase((sv ? 'Så löser du: ' : 'How to solve: ') + tName(terms[0]), 48);
+      const nums = [...new Set((String(text).match(/\d+(?:[.,]\d+)?\s*(?:%|cm|mm|m|km|kg|g|s|h|°C|N|J|W|kr|\$)?/g) || []).map(x => x.trim()))].slice(0, 3);
+      const ask = sents.find(s => /\?$/.test(s)) || sents[sents.length - 1];
+      scenes.push({ type: 'hook', pose: 'surprised', narration: T.hwHook, screen: { big: T.hwBig } });
+      if (maxS > 7) scenes.push({ type: 'stakes', pose: 'point', narration: T.hwStakes, screen: { title: tName(terms[0]) } });
+      scenes.push({ type: 'loop', pose: 'idle', narration: T.hwLoop, screen: { big: sv ? 'Hur börjar man?' : 'How do I start?' } });
+      scenes.push({ type: 'concept', pose: 'point', narration: T.hwGiven, screen: { title: T.given + ' / ' + T.asked, items: [('*' + T.given + '*: ' + (nums.join(', ') || '…')).slice(0, 34), ('*' + T.asked + '*: ' + shortPhrase(ask.replace(/\?$/, ''), 24)).slice(0, 34)] } });
+      terms.slice(0, Math.max(maxS > 7 ? 1 : 0, nConcepts - 1)).forEach((t, i) => {
+        const defIdx = defs.get(t.key);
+        const narr = defIdx != null ? speakable(sents[defIdx], 24) : T.hwRule(lowName(t));
+        const f = findFormula(defIdx != null ? sents[defIdx] : '') || (i === 0 ? findFormula(text) : null);
+        scenes.push({ type: 'concept', pose: POSES_CONCEPT[i % POSES_CONCEPT.length], narration: narr, screen: { title: shortPhrase(titleCase(tName(t)), 40), formula: f ? toLatex(f) : undefined, items: f ? [] : ['*' + shortPhrase(tName(t), 30) + '*'] } });
+      });
+      scenes.push({ type: 'predict', pose: 'thinking', narration: T.hwPredict, screen: { big: sv ? 'Pausa och gissa' : 'Pause and guess' } });
+      scenes.push({ type: 'example', pose: 'happy', narration: T.hwExample, screen: { title: T.steps, items: T.hwRecap.map((x, i) => (i + 1) + '. *' + x + '*').map(x => x.slice(0, 34)) } });
+      scenes.push({ type: 'recap', pose: 'point', narration: T.recapSay(...T.hwRecap.map(x => x.toLowerCase())), screen: { title: T.recapTitle, items: T.hwRecap.map(x => '*' + x + '*') } });
+      scenes.push({ type: 'question', pose: 'confused', narration: T.hwQuestion, screen: { big: sv ? 'Ditt första steg?' : 'Your first step?' } });
+      const order = [0, 1, 2, 3].sort((a, b) => hash(a + title) - hash(b + title));
+      quiz.push({ kind: 'mcq', q: T.hwQuizQ, options: order.map(i => T.hwQuizOpts[i]), answer: order.indexOf(0), why: T.hwWhy });
+      if (terms.length >= 2) {
+        const opts2 = [terms[0], ...terms.slice(1, 4)].map(t => tName(t)); const ord2 = opts2.map((_, i) => i).sort((a, b) => hash(b + 'q2' + title) - hash(a + 'q2' + title));
+        quiz.push({ kind: 'mcq', q: sv ? 'Vilket begrepp handlar uppgiften mest om?' : 'Which idea is this task mostly about?', options: ord2.map(i => opts2[i]), answer: ord2.indexOf(0), why: (sv ? 'Uppgiften bygger på ' : 'The task is built on ') + lowName(terms[0]) + '.' });
+      }
+      quiz.push({ kind: 'recall', q: T.hwRecallQ, answer: T.hwRecallA });
+    } else {
+      /* pick the concept sentences: the best ones, read in the original order, never two very similar ones */
+      const defIdxs = new Set(defs.values());
+      const picked = [];
+      const order = sents.map((_, i) => i).sort((a, b) => score[b] - score[a]);
+      for (const i of order) {
+        if (picked.length >= nConcepts + 1) break;
+        const dup = picked.some(j => { let o = 0; bags[i].forEach(w => { if (bags[j].has(w)) o++; }); return o / Math.max(1, Math.min(bags[i].size, bags[j].size)) > 0.7; });
+        if (!dup) picked.push(i);
+      }
+      // the example: a sentence that gives an example, or else the lowest-ranked of the picks
+      const EX = sv ? /\b(till exempel|t\.ex|exempelvis|som när|tänk dig)\b/i : /\b(for example|for instance|e\.g\.|such as|imagine|consider)\b/i;
+      let exIdx = sents.findIndex((s, i) => EX.test(s) && wc(s) >= 6 && !picked.slice(0, nConcepts).includes(i));
+      if (exIdx < 0) exIdx = picked.length > nConcepts ? picked[nConcepts] : -1;
+      const concepts = picked.filter(i => i !== exIdx).slice(0, nConcepts).sort((a, b) => a - b);
+      title = shortPhrase(subject ? cap1(topic) : defIdxs.size && terms[0] ? (sv ? cap1(tName(terms[0])) + ' på en minut' : cap1(tName(terms[0])) + ' in 60 seconds') : cap1(topic), 48);
+      const firstLine = String(text).trim().split('\n')[0].trim();
+      if (heading && heading.length <= 48) title = heading.replace(/[.:]+$/, '');
+      const hookTerm = subject || lowName(terms[0]);
+      scenes.push({ type: 'hook', pose: 'surprised', narration: T.hookSay(hookTerm), screen: { big: T.hookBig(hookTerm) } });
+      scenes.push({ type: 'stakes', pose: 'point', narration: T.stakes(hookTerm), screen: { title: shortPhrase(titleCase(tName(terms[0])), 40) } });
+      scenes.push({ type: 'loop', pose: 'idle', narration: T.loop(hookTerm, terms[1] ? lowName(terms[1]) : ''), screen: { big: shortPhrase(sv ? 'Du kommer att kunna förklara det' : 'You will explain it', 40) } });
+      const used = new Set();
+      concepts.forEach((si, k) => {
+        const s = sents[si], t = termOf(s) || terms[k] || terms[0];
+        const f = findFormula(s);
+        const def = s.match(DEF);
+        const items = [];
+        if (t) { items.push('*' + shortPhrase(tName(t), 30) + '*'); used.add(t.key); }
+        if (def && !f) items.push(shortPhrase(def[2], 34));
+        scenes.push({ type: 'concept', pose: f ? 'point' : POSES_CONCEPT[k % POSES_CONCEPT.length], narration: speakable(s, 22), screen: { title: shortPhrase(titleCase(tName(t)), 40), formula: f ? toLatex(f) : undefined, items: f ? items.slice(0, 1) : items } });
+        if (k === Math.floor((concepts.length - 1) / 2) && concepts.length > 1) {
+          const nxt = sents[concepts[k + 1]] || '', dm = nxt.match(DEF), dk = dm ? words(dm[1]).filter(w => !STOP.has(w)).map(stem).join(' ') : '';
+          const dt = dk && terms.find(u => u.key === dk);
+          scenes.push({ type: 'predict', pose: 'thinking', narration: T.predict(dt ? lowName(dt) : ''), screen: { big: sv ? 'Pausa och gissa' : 'Pause and guess' } });
+        }
+      });
+      if (!scenes.some(s => s.type === 'predict')) scenes.push({ type: 'predict', pose: 'thinking', narration: T.predict(''), screen: { big: sv ? 'Pausa och gissa' : 'Pause and guess' } });
+      if (exIdx >= 0) {
+        const s = sents[exIdx]; const f = findFormula(s);
+        const isEx = EX.test(s), tt = termOf(s);
+        scenes.push({ type: 'example', pose: 'happy', narration: speakable(s, 26), screen: { title: isEx ? T.exampleTitle : (sv ? 'Så hänger det ihop' : 'Putting it together'), formula: f ? toLatex(f) : undefined, items: f ? [] : [tt ? '*' + shortPhrase(tName(tt), 30) + '*' : shortPhrase(s.replace(EX, '').replace(/^[\s,]+/, ''), 34)] } });
+      }
+      const rec = strong.concat(terms.filter(t => !t.strong)).slice(0, 3).map(t => shortPhrase(tName(t), 30));
+      scenes.push({ type: 'recap', pose: 'point', narration: T.recapSay(...rec.map(r => r.toLowerCase() === r ? r : r)), screen: { title: T.recapTitle, items: rec.map(r => '*' + r + '*') } });
+      scenes.push({ type: 'question', pose: 'confused', narration: T.question(hookTerm), screen: { big: shortPhrase(T.hookQ(hookTerm), 40) } });
+
+      /* quiz: which term matches a definition, fill in a blank, explain in your own words */
+      const others = terms.slice(1, 6);
+      const mcq = (q, right, wrong, why, salt) => {
+        const opts = [right, ...wrong.slice(0, 3)].map(x => shortPhrase(x, 60));
+        if (new Set(opts.map(o => o.toLowerCase())).size < opts.length || opts.length < 2) return null;
+        const ord = opts.map((_, i) => i).sort((a, b) => hash(b + salt + title) - hash(a + salt + title));
+        return { kind: 'mcq', q, options: ord.map(i => opts[i]), answer: ord.indexOf(0), why };
+      };
+      const defTerm = terms.find(t => defs.has(t.key));
+      if (defTerm && others.length) {
+        const m = sents[defs.get(defTerm.key)].match(DEF);
+        const desc = (m ? m[2] : sents[defs.get(defTerm.key)]).replace(/[.!?]+$/, ''); const clause = desc.length > 90 ? (desc.slice(0, 90).match(/^(.{25,}?)[,;](?!.*[,;])/) || [null, shortPhrase(desc, 90)])[1] : desc;
+        const q1 = mcq(T.quizWhich(clause), tName(defTerm), terms.filter(t => t !== defTerm).slice(0, 3).map(tName), endDot(cutWords(sents[defs.get(defTerm.key)], 30)), 'a');
+        if (q1) quiz.push(q1);
+      }
+      for (const si of concepts) {
+        if (quiz.length >= 2) break;
+        const s = sents[si], t = termOf(s); if (!t) continue;
+        const re = new RegExp('\\b' + tName(t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i');
+        if (!re.test(s) || wc(s) > 34) continue;
+        const q2 = mcq(T.quizBlank(endDot(s.replace(re, '_____'))), tName(t), terms.filter(u => u !== t).slice(0, 3).map(tName), endDot(cutWords(s, 30)), 'b' + si);
+        if (q2 && !quiz.some(q => q.q === q2.q)) quiz.push(q2);
+      }
+      const rt = defTerm || terms[0];
+      if (rt) quiz.push({ kind: 'recall', q: T.recallQ(lowName(rt)), answer: endDot(cutWords(sents[defs.has(rt.key) ? defs.get(rt.key) : concepts[0] || 0], 40)) });
+      // the question scene asks the same as quiz item 1, as in the AI writer's template
+      if (quiz[0] && quiz[0].kind === 'mcq' && !quiz[0].q.includes('_____')) {
+        const spoken = quiz[0].q.replace(/["“”]/g, '').replace(/\s+/g, ' ').trim();
+        scenes[scenes.length - 1] = { type: 'question', pose: 'confused', narration: /\?$/.test(spoken) ? spoken : spoken + '?', screen: { big: shortPhrase(T.hookQ(hookTerm), 40) } };
+      }
+      const nextTerm = terms.find(t => !used.has(t.key) && t !== terms[0]) || terms[1];
+      if (nextTerm) deeper = { label: shortPhrase(T.deeper(tName(nextTerm)), 40), focus: T.focus(lowName(nextTerm)) };
+    }
+    return { title: title || cap1(topic), language: sv ? 'sv' : 'en', scenes: scenes.slice(0, 14), quiz: quiz.slice(0, 3), deeper, writer: 'built-in' };
+  }
+
+  /** 'sv' or 'en': the language the text is mostly written in (the same test the writer uses). */
+  function detect(text) {
+    const lw = words(text), sv = lw.filter(w => STOP_SV.has(w)).length, en = lw.filter(w => STOP_EN.has(w)).length;
+    return sv > en * 1.2 && sv > 4 ? 'sv' : 'en';
+  }
+
+  const api = Object.freeze({ write, detect, sentences, findFormula, toLatex });
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.DSLWriter = api;
+})(typeof self !== 'undefined' ? self : this);
