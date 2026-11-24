@@ -10,6 +10,12 @@ VOICES
 - Chatterbox Turbo (encoder and decoder used for cloned voices; you download its two weight files yourself from Resemble AI's page).
   Copyright (c) 2025 Resemble AI. MIT License. The two small graph files shipped here have one operator rewritten into standard ONNX operators; the weights are unchanged.
 
+SCRIPT WRITING
+- The AI writer's model: Qwen3.5 (4B, or 2B for the smaller version), by the Qwen team at Alibaba Cloud. Apache License
+  2.0. It is not part of this folder: the app downloads it from Hugging Face only when you press "Set up the AI writer"
+  (the ONNX exports onnx-community/Qwen3.5-4B-ONNX-OPT and Qwen3.5-2B-ONNX-OPT, 4-bit files, at pinned versions, each
+  16 MB piece checked against a fingerprint).
+
 PICTURES
 - U2-Net small (U2NETP), used to cut characters out of busy backgrounds. Copyright Xuebin Qin and others. Apache License 2.0.
 - The built-in character: "Kuudere Visual Novel Sprite" by LisadiKaprio, https://opengameart.org/node/117723
@@ -20,7 +26,8 @@ PICTURES
   the built-in character show "Character art: LisadiKaprio (CC BY 4.0)" on their last screen.
 
 RUNTIME AND LIBRARIES
-- ONNX Runtime Web. Copyright (c) Microsoft Corporation. MIT License.
+- ONNX Runtime Web (1.30 for voices; 1.31 inside Transformers.js for the AI writer). Copyright (c) Microsoft Corporation. MIT License.
+- Transformers.js (runs the AI writer's model). Copyright Hugging Face. Apache License 2.0.
 - Tone.js. Copyright (c) 2014-2020 Yotam Mann. MIT License.
 - mp4-muxer. Copyright (c) 2023 Vanilagy. MIT License.
 - MathJax. Copyright (c) the MathJax Consortium. Apache License 2.0.
@@ -39,7 +46,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ================================================================================
-APACHE LICENSE 2.0 (Kokoro, misaki, g2p_en, U2-Net, MathJax)
+APACHE LICENSE 2.0 (Kokoro, misaki, g2p_en, U2-Net, MathJax, Transformers.js, Qwen3.5)
 ================================================================================
 Apache License
                            Version 2.0, January 2004

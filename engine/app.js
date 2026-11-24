@@ -106,6 +106,7 @@
     return b64bytes(u.subarray(a, z - 1));
   }
   async function getJSON(path) { return JSON.parse(await localText(path)); }
+  if (self.DSLAiWriter) self.DSLAiWriter.init({ base: BASE, fromFolder: FROM_FOLDER, localText, localBytes });
   let dlAbort = null;
   /* A model file is stored in a few base64 pieces; this loads and joins them, with progress, and checks the result. */
   async function fetchChunked(entry, onBytes) {
@@ -692,12 +693,44 @@
       catch (e) { if (signal.aborted) throw e; if (e && /NotSupported|TypeError|SyntaxError/.test(e.name || '')) return await run(false); throw e; }
     } finally { try { session.destroy(); } catch (e) { /* already gone */ } }
   }
-  let lastWriter = 'built-in';
+  let lastWriter = 'built-in', aiwNote = '';
+  /* The on-device AI writer (engine/aiwriter.js, engine/ai-worker.js): an open model on the viewer's graphics card. It
+     answers in a simple line format (engine/aiprompt.js); every finished scene is handed over at once, so the voices
+     start while it is still writing. Whatever it leaves out (a title, quiz questions) comes from the built-in writer. */
+  async function aiwRun(cfg, job, signal) {
+    const P = self.DSLAiPrompt, W = self.DSLAiWriter, opts = Object.assign({}, cfg.opts || {}, { lang: cfg.lang });
+    const head = lec => '{"title":' + JSON.stringify(lec.title || '') + ',"language":' + JSON.stringify(cfg.lang) + ',"scenes":[' + lec.scenes.map(x => JSON.stringify(x)).join(',');
+    let shown = -1;
+    const r = await W.write(cfg.aiw || 'std', P.messages(cfg.source, opts), text => {
+      const lec = P.parse(text, false);
+      if (lec.scenes.length !== shown) { shown = lec.scenes.length; emit('llm:delta', { job, text: head(lec) }); }
+    }, m => emit('llm:status', { job, text: m }), signal);
+    const lec = P.parse(r.text, true);
+    if (!P.usable(lec)) throw new Error('The AI writer\'s script came out too short.');
+    const mcq = lec.quiz.filter(q => q.kind === 'mcq').slice(0, 2), recall = lec.quiz.filter(q => q.kind === 'recall').slice(0, 1);
+    if (!lec.title || mcq.length < 2 || !recall.length || !lec.deeper) {
+      const b = self.DSLWriter.write(cfg.source, cfg.opts || {});
+      if (!lec.title) lec.title = b.title;
+      for (const q of b.quiz) { if (q.kind === 'mcq' && mcq.length < 2) mcq.push(q); else if (q.kind === 'recall' && !recall.length) recall.push(q); }
+      if (!lec.deeper) lec.deeper = b.deeper || null;
+    }
+    lec.quiz = mcq.concat(recall); lec.language = cfg.lang; lec.writer = 'ai';
+    lec.stats = { tokens: r.tokens, seconds: Math.round(r.seconds) };
+    return lec;
+  }
   async function generate(cfg, prompt, images, job) {
     if (!self.DSLWriter) throw new Error('The script writer could not load. Reload the page.');
     llmAbort = new AbortController(); const signal = llmAbort.signal;
     cfg = cfg || {};
     cfg.lang = self.DSLWriter.detect ? self.DSLWriter.detect(cfg.source || '') : 'en';
+    aiwNote = '';
+    if (cfg.writer !== 'builtin' && self.DSLAiWriter && self.DSLAiPrompt && cfg.source) {
+      let st = null; try { st = await self.DSLAiWriter.status(cfg.aiw || 'std'); } catch (e) { st = null; }
+      if (st && st.state === 'ready') {
+        try { const lec = await aiwRun(cfg, job, signal); lastWriter = 'ai'; return JSON.stringify(lec); }
+        catch (e) { if (signal.aborted) throw new Error('Cancelled.'); aiwNote = String((e && e.message) || e).slice(0, 200); }
+      }
+    }
     if (cfg.writer !== 'builtin' && prompt && AI_LANGS.includes(cfg.lang) && (await aiState(cfg.lang)) === 'available') {
       try {
         const text = await aiWrite(cfg, prompt, job, signal);
@@ -734,6 +767,7 @@
     const out = { device: { cores, memory: navigator.deviceMemory || null, speechWorkers: gentle ? 1 : MAX_TTS, copyWorkers: gentle ? 1 : MAX_VC, gentle }, storage: false, claude: false, saving: false, voices: { ready: false, from: null, seconds: null }, speech: null, gpu: { ok: false, name: '' } };
     out.storage = await store.probe();
     out.claude = true; out.saving = true; out.ai = await aiState('en');
+    try { out.aiw = null; if (self.DSLAiWriter) for (const k of ['std', 'small']) { const st = await self.DSLAiWriter.status(k); if (!out.aiw || st.state === 'ready') out.aiw = st; if (st.state === 'ready') break; } } catch (e) { out.aiw = null; }
     try { const a = navigator.gpu && await within(navigator.gpu.requestAdapter({ powerPreference: 'high-performance' }), 5000, null); if (a) { const i = a.info || {}; out.gpu = { ok: true, name: [i.vendor, i.architecture].filter(Boolean).join(' '), jspi: typeof WebAssembly.Suspending === 'function' }; } } catch (e) { /* no graphics card for web pages */ }
     out.gpuUse = gpuStatus();
     try {
@@ -770,7 +804,7 @@
       async remove() { await boot(); runGen++; [ttsPool, vcPool].forEach(p => p && p.dispose()); ttsPool = vcPool = null; speakP = cloneP = null; await store.del('kokoro:' + st.manifest.kokoro.sha256); for (const n of Object.keys(st.manifest.clone.files)) await store.del('clone:' + n); st.kokoro = null; st.cloneFiles = null; return status(); },
       addCloneFiles, fetchCloneFiles, onProgress: on('models:progress')
     }),
-    llm: Object.freeze({ generate, cancel() { if (llmAbort) llmAbort.abort(); return Promise.resolve(); }, ready: () => Promise.resolve(true), aiState, aiSetup, lastWriter: () => lastWriter, onDelta: on('llm:delta') }),
+    llm: Object.freeze({ generate, cancel() { if (llmAbort) llmAbort.abort(); return Promise.resolve(); }, ready: () => Promise.resolve(true), aiState, aiSetup, lastWriter: () => lastWriter, aiwNote: () => aiwNote, ai: self.DSLAiWriter || null, onStatus: on('llm:status'), onDelta: on('llm:delta') }),
     cutout, saveFile, canSave: () => Promise.resolve(true), check, setGentle, setGpu, gpuStatus,
     localText, localJSON: getJSON, fromFolder: FROM_FOLDER,
     voices: async () => { await ensureSpeak(); return Object.entries(st.voices.voices).map(([id, v]) => ({ id, name: v.name, group: v.group })); },

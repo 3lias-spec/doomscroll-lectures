@@ -140,7 +140,8 @@
       for (let i = 0; i < toks.length && out.length < 4; i++) {
         const w = toks[i], lw = w.toLowerCase();
         if (!out.length && DET.has(lw)) continue;
-        if (STOP.has(lw) || DET.has(lw) || verbForm(lw) || /\d/.test(w)) break;
+        const nameGoesOn = /^\p{Lu}/u.test(w) && toks[i + 1] && /^\p{Lu}/u.test(toks[i + 1]) && !(i === 0 && DET.has(lw));   // "First World War"
+        if (!nameGoesOn && (STOP.has(lw) || DET.has(lw) || verbForm(lw) || /\d/.test(w))) break;
         out.push(w);
       }
       return out.join(' ');
@@ -190,7 +191,9 @@
     const scored = [...phraseCount.entries()].map(([k, c]) => {
       const parts = k.split(' '), n = parts.length, disp = display.get(k) || k, lowDisp = disp.toLowerCase().split(' ');
       let sc = c * (1 + 0.6 * (n - 1)) * (defs.has(k) ? 2.2 : 1);
-      if (c < 2 && !defs.has(k)) sc *= 0.35;
+      const isSubj0 = n >= 2 && subj0Key && k === subj0Key;
+      if (c < 2 && !defs.has(k) && !isSubj0) sc *= 0.35;
+      if (isSubj0) sc *= 2;
       if (parts.some(w => headWords.has(w))) sc *= 2;
       if (subj0Key && (k === subj0Key || (n === 1 && subj0Key.split(' ').pop() === k))) sc *= 2.5;
       if (homework && /\b(?:theorem|law|rule|formula|principle|equation|method|sats|satsen|lag|lagen|regel|regeln|formel|formeln)\b/i.test(disp)) sc *= 4;
@@ -207,7 +210,7 @@
         if (verbForm(lowDisp[0])) sc *= 0.2;
         if (lowDisp.slice(1).some(w => { const vf = verbForm(w); return vf === 'inflected' || (vf === 'base' && !(nounish.get(w) || 0)); })) sc *= 0.2;
         if (!sv && /(?:al|ive|ous|ic|ful|less|able|ible)$/.test(head)) sc *= 0.3;
-        if (n === 3 && c < 2) sc *= 0.3;
+        if (n === 3 && c < 2 && !isSubj0) sc *= 0.3;
       }
       return { key: k, disp, sc, first: firstSeen.get(k), count: c };
     }).sort((a, b) => b.sc - a.sc || a.first - b.first);
@@ -256,6 +259,11 @@
       return v;
     });
 
+    /* a sentence that leans on the one before it ("It takes place in…", "Using light, it combines them…", "This is
+       called…") makes no sense read out on its own */
+    const LEANS = sv ? /^(?:den|de|dem|han|hon|dess|deras|sådan|sådana)\b|^(?:detta|denna|dessa|det)\s+(?:är|var|kallas|betyder|innebär|gör|leder|kan|ger)\b/i
+      : /^(?:it|its|they|them|their|he|she|his|her)\b|^(?:this|that|these|those)\s+(?:is|are|was|were|means|meant|makes|made|happens|happened|leads|led|can|could|will|would|explains|shows|allows|lets|gives|causes|caused)\b/i;
+    const leans = s => { const t = String(s).trim(); return LEANS.test(t) || LEANS.test(t.replace(/^[^,]{1,60},\s+/, '')); };
     /* narration from a source sentence: spoken, short, no symbols */
     const formulaOf = new Map();
     const speakable = (s, maxW) => {
@@ -264,8 +272,25 @@
       t = t.replace(/%/g, sv ? ' procent' : ' percent').replace(/&/g, sv ? ' och ' : ' and ').replace(/\s*[;:]\s*/g, ', ').replace(/\s+/g, ' ');
       return endDot(cutWords(t, maxW));
     };
+    // a sentence that leans on the one before is read together with it
+    const sayOf = (si, maxW, readBefore) => (leans(sents[si]) && si > 0 && !readBefore.includes(si - 1) ? speakable(sents[si - 1], Math.round(maxW * 0.7)) + ' ' : '') + speakable(sents[si], maxW);
+    // the gist of a sentence for the recap: its main clause, at most 14 words
+    const gist = s => {
+      let t = speakable(s, 60).replace(/[.!?]+$/, '');
+      if (wc(t) > 20) {
+        const m = t.match(/^(.{20,}?)(?:,\s*(?:which|where|who|while|so|but|because|vilket|där|som|men|eftersom)\b|;\s| – | — )/i);
+        t = m && wc(m[1]) >= 6 && wc(m[1]) <= 20 ? m[1] : '';
+      }
+      return t ? cap1(t) : '';
+    };
+    // a definition as a quiz clue: whole if it fits, else up to a natural break (never in the middle of a list)
+    const clauseOf = (d, max) => {
+      d = String(d).replace(/[.!?]+$/, '').trim(); if (d.length <= max) return d;
+      const m = d.slice(0, max).match(/^(.{30,}?)(?:,\s*(?:which|where|who|while|so|but|because|vilket|där|som|men|eftersom)\b|;\s| – | — )/i);
+      return m ? m[1] : shortPhrase(d, max) + '…';
+    };
 
-    const isAre = t => /(?:[^su]s|ies|ae|ia)$/i.test(String(t).trim().split(/\s+/).pop()) && !/(?:ss|us|is|sis)$/i.test(String(t)) ? 'are' : 'is';
+    const isAre = t => { const w = String(t).trim().split(/\s+/).pop(); return (/(?:[^su]s|ies)$/i.test(w) || (/(?:ae|ia)$/.test(w) && !/^\p{Lu}/u.test(w))) && !/(?:ss|us|is|sis)$/i.test(w) ? 'are' : 'is'; };
     const [minS, maxS, secs] = range;
     const wordBudget = Math.round(secs * 2.5);
     const fixed = 6;                                            // hook, stakes, promise, guess, recap, question
@@ -277,8 +302,10 @@
       stakes: t => 'Förstår du ' + t + ' blir resten av ämnet mycket lättare.',
       loop: (a, b) => 'När vi är klara kan du förklara ' + a + (b ? ' och ' + b : '') + ' med egna ord.',
       predict: t => t ? 'Pausa och gissa: vad tror du att ' + t + ' är?' : 'Pausa och gissa: vad tror du kommer härnäst?',
+      predictLink: (t, topic) => 'Pausa och gissa: vad tror du att ' + t + ' har med ' + topic + ' att göra?',
       exampleLead: 'Så här ser det ut i praktiken: ',
       recapSay: (a, b, c) => 'Snabb sammanfattning: ' + [a, b, c].filter(Boolean).join(', ') + '.',
+      recapFacts: f => 'Snabb sammanfattning. ' + f.join('. ') + '.',
       question: t => 'Kan du nu förklara vad ' + t + ' är?',
       quizWhich: d => 'Vilket begrepp passar beskrivningen: "' + d + '"?',
       quizBlank: s => 'Fyll i luckan: ' + s,
@@ -306,8 +333,10 @@
       stakes: t => 'Once you get ' + t + ', the rest of this topic gets much easier.',
       loop: (a, b) => 'By the end, you will be able to explain ' + a + (b ? ' and ' + b : '') + ' in your own words.',
       predict: t => t ? 'Pause and guess: what do you think ' + t + ' ' + isAre(t) + '?' : 'Pause and guess: what do you think comes next?',
+      predictLink: (t, topic) => 'Pause and guess: what do you think ' + t + ' ' + (isAre(t) === 'are' ? 'have' : 'has') + ' to do with ' + topic + '?',
       exampleLead: 'Here is how it plays out: ',
       recapSay: (a, b, c) => 'Quick recap: ' + [a, b, c].filter(Boolean).join(', ') + '.',
+      recapFacts: f => 'Quick recap. ' + f.join('. ') + '.',
       question: t => 'So, can you explain what ' + t + ' ' + isAre(t) + '?',
       quizWhich: d => 'Which term matches this description: "' + d + '"?',
       quizBlank: s => 'Fill in the blank: ' + s,
@@ -372,16 +401,17 @@
       }
       // the example: a sentence that gives an example, or else the lowest-ranked of the picks
       const EX = sv ? /\b(till exempel|t\.ex|exempelvis|som när|tänk dig)\b/i : /\b(for example|for instance|e\.g\.|such as|imagine|consider)\b/i;
-      let exIdx = sents.findIndex((s, i) => EX.test(s) && wc(s) >= 6 && !picked.slice(0, nConcepts).includes(i));
+      let exIdx = sents.findIndex(s => EX.test(s) && wc(s) >= 6);
       if (exIdx < 0) exIdx = picked.length > nConcepts ? picked[nConcepts] : -1;
-      const concepts = picked.filter(i => i !== exIdx).slice(0, nConcepts).sort((a, b) => a - b);
+      let concepts = picked.filter(i => i !== exIdx).slice(0, nConcepts).sort((a, b) => a - b);
+      if (exIdx > 0 && leans(sents[exIdx]) && concepts.length > 1) concepts = concepts.filter(i => i !== exIdx - 1);   // read once, as the example's lead-in
       title = shortPhrase(subject ? cap1(topic) : defIdxs.size && terms[0] ? (sv ? cap1(tName(terms[0])) + ' på en minut' : cap1(tName(terms[0])) + ' in 60 seconds') : cap1(topic), 48);
       const firstLine = String(text).trim().split('\n')[0].trim();
       if (heading && heading.length <= 48) title = heading.replace(/[.:]+$/, '');
       const hookTerm = subject || lowName(terms[0]);
       scenes.push({ type: 'hook', pose: 'surprised', narration: T.hookSay(hookTerm), screen: { big: T.hookBig(hookTerm) } });
       scenes.push({ type: 'stakes', pose: 'point', narration: T.stakes(hookTerm), screen: { title: shortPhrase(titleCase(tName(terms[0])), 40) } });
-      scenes.push({ type: 'loop', pose: 'idle', narration: T.loop(hookTerm, terms[1] ? lowName(terms[1]) : ''), screen: { big: shortPhrase(sv ? 'Du kommer att kunna förklara det' : 'You will explain it', 40) } });
+      scenes.push({ type: 'loop', pose: 'idle', narration: T.loop(hookTerm, terms[1] && defs.has(terms[1].key) && terms[1].strong ? lowName(terms[1]) : ''), screen: { big: shortPhrase(sv ? 'Du kommer att kunna förklara det' : 'You will explain it', 40) } });
       const used = new Set();
       concepts.forEach((si, k) => {
         const s = sents[si], t = termOf(s) || terms[k] || terms[0];
@@ -390,21 +420,24 @@
         const items = [];
         if (t) { items.push('*' + shortPhrase(tName(t), 30) + '*'); used.add(t.key); }
         if (def && !f) items.push(shortPhrase(def[2], 34));
-        scenes.push({ type: 'concept', pose: f ? 'point' : POSES_CONCEPT[k % POSES_CONCEPT.length], narration: speakable(s, 22), screen: { title: shortPhrase(titleCase(tName(t)), 40), formula: f ? toLatex(f) : undefined, items: f ? items.slice(0, 1) : items } });
+        scenes.push({ type: 'concept', pose: f ? 'point' : POSES_CONCEPT[k % POSES_CONCEPT.length], narration: sayOf(si, 30, k > 0 && !(k - 1 === Math.floor((concepts.length - 1) / 2) && concepts.length > 1) ? [concepts[k - 1]] : []), screen: { title: shortPhrase(titleCase(tName(t)), 40), formula: f ? toLatex(f) : undefined, items: f ? items.slice(0, 1) : items } });
         if (k === Math.floor((concepts.length - 1) / 2) && concepts.length > 1) {
           const nxt = sents[concepts[k + 1]] || '', dm = nxt.match(DEF), dk = dm ? words(dm[1]).filter(w => !STOP.has(w)).map(stem).join(' ') : '';
           const dt = dk && terms.find(u => u.key === dk);
-          scenes.push({ type: 'predict', pose: 'thinking', narration: T.predict(dt ? lowName(dt) : ''), screen: { big: sv ? 'Pausa och gissa' : 'Pause and guess' } });
+          const nt = dt ? null : termOf(nxt), link = nt && nt.key !== (terms[0] && terms[0].key) ? lowName(nt) : '';
+          scenes.push({ type: 'predict', pose: 'thinking', narration: dt ? T.predict(lowName(dt)) : link ? T.predictLink(link, hookTerm) : T.predict(''), screen: { big: sv ? 'Pausa och gissa' : 'Pause and guess' } });
         }
       });
       if (!scenes.some(s => s.type === 'predict')) scenes.push({ type: 'predict', pose: 'thinking', narration: T.predict(''), screen: { big: sv ? 'Pausa och gissa' : 'Pause and guess' } });
       if (exIdx >= 0) {
         const s = sents[exIdx]; const f = findFormula(s);
         const isEx = EX.test(s), tt = termOf(s);
-        scenes.push({ type: 'example', pose: 'happy', narration: speakable(s, 26), screen: { title: isEx ? T.exampleTitle : (sv ? 'Så hänger det ihop' : 'Putting it together'), formula: f ? toLatex(f) : undefined, items: f ? [] : [tt ? '*' + shortPhrase(tName(tt), 30) + '*' : shortPhrase(s.replace(EX, '').replace(/^[\s,]+/, ''), 34)] } });
+        scenes.push({ type: 'example', pose: 'happy', narration: sayOf(exIdx, 32, []), screen: { title: isEx ? T.exampleTitle : (sv ? 'Så hänger det ihop' : 'Putting it together'), formula: f ? toLatex(f) : undefined, items: f ? [] : [tt ? '*' + shortPhrase(tName(tt), 30) + '*' : shortPhrase(s.replace(EX, '').replace(/^[\s,]+/, ''), 34)] } });
       }
       const rec = strong.concat(terms.filter(t => !t.strong)).slice(0, 3).map(t => shortPhrase(tName(t), 30));
-      scenes.push({ type: 'recap', pose: 'point', narration: T.recapSay(...rec.map(r => r.toLowerCase() === r ? r : r)), screen: { title: T.recapTitle, items: rec.map(r => '*' + r + '*') } });
+      const facts = []; let fw = 0;
+      for (const i of concepts) { if (leans(sents[i]) || findFormula(sents[i])) continue; const g = gist(sents[i]); if (!g || fw + wc(g) > 42) continue; facts.push(g); fw += wc(g); if (facts.length === 3) break; }
+      scenes.push({ type: 'recap', pose: 'point', narration: facts.length >= 2 ? T.recapFacts(facts) : T.recapSay(...rec), screen: { title: T.recapTitle, items: rec.map(r => '*' + r + '*') } });
       scenes.push({ type: 'question', pose: 'confused', narration: T.question(hookTerm), screen: { big: shortPhrase(T.hookQ(hookTerm), 40) } });
 
       /* quiz: which term matches a definition, fill in a blank, explain in your own words */
@@ -418,7 +451,7 @@
       const defTerm = terms.find(t => defs.has(t.key));
       if (defTerm && others.length) {
         const m = sents[defs.get(defTerm.key)].match(DEF);
-        const desc = (m ? m[2] : sents[defs.get(defTerm.key)]).replace(/[.!?]+$/, ''); const clause = desc.length > 90 ? (desc.slice(0, 90).match(/^(.{25,}?)[,;](?!.*[,;])/) || [null, shortPhrase(desc, 90)])[1] : desc;
+        const desc = (m ? m[2] : sents[defs.get(defTerm.key)]).replace(/[.!?]+$/, ''); const clause = clauseOf(desc, 140);
         const q1 = mcq(T.quizWhich(clause), tName(defTerm), terms.filter(t => t !== defTerm).slice(0, 3).map(tName), endDot(cutWords(sents[defs.get(defTerm.key)], 30)), 'a');
         if (q1) quiz.push(q1);
       }
@@ -431,7 +464,7 @@
         if (q2 && !quiz.some(q => q.q === q2.q)) quiz.push(q2);
       }
       const rt = defTerm || terms[0];
-      if (rt) quiz.push({ kind: 'recall', q: T.recallQ(lowName(rt)), answer: endDot(cutWords(sents[defs.has(rt.key) ? defs.get(rt.key) : concepts[0] || 0], 40)) });
+      if (rt) quiz.push({ kind: 'recall', q: T.recallQ(rt === terms[0] && subject ? topic : lowName(rt)), answer: endDot(cutWords(sents[defs.has(rt.key) ? defs.get(rt.key) : concepts[0] || 0], 40)) });
       // the question scene asks the same as quiz item 1, as in the AI writer's template
       if (quiz[0] && quiz[0].kind === 'mcq' && !quiz[0].q.includes('_____')) {
         const spoken = quiz[0].q.replace(/["“”]/g, '').replace(/\s+/g, ' ').trim();

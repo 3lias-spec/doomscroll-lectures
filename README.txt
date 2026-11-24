@@ -14,8 +14,12 @@ Run it on your own computer
   works offline, apart from the one-time download of the voice-copy files for cloned voices.
 
 Better scripts and faster cloned voices (optional, Chrome or Edge)
-- Settings -> Script writer: Chrome's own built-in AI can write the scripts, on your computer. Chrome downloads that
-  model once (a few GB) when you press "Set up Chrome's built-in AI". Without it, the built-in writer makes them.
+- Settings -> Script writer -> "Set up the AI writer": an open AI model (Qwen3.5 by Alibaba's Qwen team, Apache-2.0)
+  then writes the scripts on your own graphics card. It explains the material in its own words, with a worked example
+  and a quiz. It downloads once from Hugging Face (3.1 GB for the best version, or 1.6 GB for a smaller one for weaker
+  computers); every piece is checked before it is kept, and then it works offline. Nothing you paste leaves your
+  computer. It needs Chrome or Edge with a graphics card web pages can use (WebGPU). Without it, the built-in writer
+  makes the scripts from your own sentences.
 - Cloned voices use the graphics card when it is faster than the processor. The app checks this by itself and stops
   using the card if it is slower. It never uses it while the page is hidden or "Go easy on this computer" is on.
 
