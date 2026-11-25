@@ -1,8 +1,8 @@
 Doomscroll Lectures (stand-alone website)
 =========================================
 
-This folder is the whole app. It runs in the browser and needs no account, no server code and no AI service:
-scripts, voices, cloned voices, background removal and video export all run on the visitor's own device.
+This folder is the whole app. It runs in the browser and needs no server code: voices, cloned voices, background
+removal and video export all run on the visitor's own device. Scripts too, unless you connect Groq (see below).
 
 Put it online (free)
 - GitHub Pages: create a public repository, upload everything in this folder (keep the folders), then
@@ -13,13 +13,22 @@ Run it on your own computer
 - Unzip the folder and double-click index.html. Chrome or Edge work best. Nothing needs to be installed and it
   works offline, apart from the one-time download of the voice-copy files for cloned voices.
 
-Better scripts and faster cloned voices (optional, Chrome or Edge)
-- Settings -> Script writer -> "Set up the AI writer": an open AI model (Qwen3.5 by Alibaba's Qwen team, Apache-2.0)
+Better scripts (optional): Groq, or the AI writer on your own graphics card
+- Best and fastest: Groq. Settings -> Script writer -> paste your own free Groq API key (make one at
+  https://console.groq.com/keys). Big open AI models (OpenAI's open-weight GPT-OSS 120B, or the faster 20B) then write
+  each script on Groq's servers in a few seconds, and explain far better than anything that fits on a computer. Long
+  texts are fine: the app picks out the key parts of every section to fit Groq's free plan (8,000 tokens a minute,
+  about one video a minute and dozens a day). When Groq writes, the text you paste is sent to Groq in the US; Groq
+  says it doesn't keep it. Your key stays in your browser and only ever goes to Groq. Never put a key in this folder or
+  in a repository: anyone could read it there. On the website the key is kept for that site only; when the app is opened
+  from this folder, the browser may let other pages opened from files on this computer see it, so open only files you
+  trust there (or use the website).
+- Offline and private: Settings -> Script writer -> "Set up the AI writer": an open AI model (Qwen3.5 by Alibaba's Qwen team, Apache-2.0)
   then writes the scripts on your own graphics card. It explains the material in its own words, with a worked example
   and a quiz. It downloads once from Hugging Face (3.1 GB for the best version, or 1.6 GB for a smaller one for weaker
   computers); every piece is checked before it is kept, and then it works offline. Nothing you paste leaves your
-  computer. It needs Chrome or Edge with a graphics card web pages can use (WebGPU). Without it, the built-in writer
-  makes the scripts from your own sentences.
+  computer. It needs Chrome or Edge with a graphics card web pages can use (WebGPU). Its explanations are simpler than
+  Groq's. Without either, the built-in writer makes the scripts from your own sentences.
 - Cloned voices use the graphics card when it is faster than the processor. The app checks this by itself and stops
   using the card if it is slower. It never uses it while the page is hidden or "Go easy on this computer" is on.
 

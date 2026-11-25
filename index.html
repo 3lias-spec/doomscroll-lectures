@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Doomscroll Lectures</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ffd23f'/%3E%3Ccircle cx='32' cy='38' r='18' fill='%232ec4b6'/%3E%3Ccircle cx='25' cy='34' r='4' fill='%23fff'/%3E%3Ccircle cx='39' cy='34' r='4' fill='%23fff'/%3E%3Cpath d='M32 8l18 7-18 7-18-7z' fill='%2316181d'/%3E%3C/svg%3E">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'sha256-DtZBNXvUerhHJnBV8uzwu7lKea9kF5o+dIngWKQfWEw=' 'sha256-BXdqveFBme21AatD0NldXvVUX5wrMKWtxbzaRAtgwJE=' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'sha256-DtZBNXvUerhHJnBV8uzwu7lKea9kF5o+dIngWKQfWEw=' 'sha256-LpHf8Uinu/MgCo9NzDT1tIoxfsuQE+tDfBkwBBpkM7E=' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co https://api.groq.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <script>
   window.MathJax = { svg: { fontCache: 'none' }, startup: { typeset: false }, loader: { load: [] }, tex: { packages: { '[-]': ['require', 'autoload', 'html'] }, maxBuffer: 4096, maxMacros: 500 }, options: { enableMenu: false, enableAssistiveMml: false, enableEnrichment: false, enableExplorer: false, renderActions: { addMenu: [], checkLoading: [], assistiveMml: [] } } };
@@ -17,6 +17,7 @@
 <script src="engine/cutout.js"></script>
 <script src="engine/writer.js"></script>
 <script src="engine/aiprompt.js"></script>
+<script src="engine/groqwriter.js"></script>
 <script src="engine/aiwriter.js"></script>
 <script src="engine/app.js"></script>
 <style>
@@ -220,7 +221,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 20px 28px;color:var(--muted);fon
       <p class="hint" id="voiceHint"></p>
       <div class="setup" id="setupCard" hidden></div>
       <button class="btn primary" id="genBtn" type="button">Make my video</button>
-      <p class="hint" id="aiNudge" hidden>Scripts explain things far better with the AI writer. It runs on your own graphics card, free, and nothing you paste leaves your computer. <button class="linkish" id="aiNudgeBtn" type="button">Set it up</button></p>
+      <p class="hint" id="aiNudge" hidden>Scripts explain things far better with an AI writer: connect Groq with a free key (fastest), or run one on your own graphics card. <button class="linkish" id="groqNudgeBtn" type="button">Connect Groq</button> <button class="linkish" id="aiNudgeBtn" type="button">Set it up</button></p>
       <div class="bar" id="genBar" hidden><i id="genFill"></i></div>
       <p class="status" id="genStatus"></p>
     </div>
@@ -290,8 +291,14 @@ footer{max-width:1240px;margin:0 auto;padding:0 20px 28px;color:var(--muted);fon
     <div><h3>Video theme</h3><p class="hint">A new theme unlocks every 100 XP.</p><div class="themes" id="themes"></div></div>
     <div class="model col" style="gap:8px">
       <h3>Script writer</h3>
-      <label class="field">Script writer<select id="writerSel"><option value="auto">The AI writer when it is set up, otherwise the built-in writer</option><option value="builtin">Only the built-in writer (instant, plainer scripts)</option></select></label>
-      <p class="hint"><strong>AI writer</strong> <span class="pill" id="aiwPill">Checking…</span></p>
+      <label class="field">Script writer<select id="writerSel"><option value="auto">The best one that's set up: Groq, then the AI writer on this computer, then the built-in writer</option><option value="builtin">Only the built-in writer (instant, plainer scripts)</option></select></label>
+      <p class="hint"><strong>Groq</strong> (online, free key, best explanations) <span class="pill" id="groqPill">Not set up</span></p>
+      <p class="hint" id="groqInfo"></p>
+      <label class="field">Your Groq API key<input id="groqKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="140" placeholder="gsk_…"></label>
+      <div class="row"><button class="btn small" id="groqSave" type="button">Save and check the key</button><button class="linkish" id="groqShow" type="button">Show</button><button class="linkish" id="groqForget" type="button" hidden>Forget the key</button></div>
+      <label class="field">Groq model<select id="groqModel"></select></label>
+      <p class="hint">No key yet? Make a free one at <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer">console.groq.com/keys</a>: sign in, press <em>Create API Key</em>, copy the key and paste it above. Make it just for this app, so you can delete it there any time.</p>
+      <p class="hint"><strong>AI writer on this computer</strong> (offline, private) <span class="pill" id="aiwPill">Checking…</span></p>
       <label class="field">AI writer model<select id="aiwModel"></select></label>
       <p class="hint" id="aiwInfo"></p>
       <div class="bar" id="aiwBar" hidden><i id="aiwFill"></i></div>
@@ -314,7 +321,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 20px 28px;color:var(--muted);fon
       <label class="check"><input type="checkbox" id="gentle"> Go easy on this computer: use one voice worker, so games and other apps stay smooth. Voices take longer.</label>
       <label class="check"><input type="checkbox" id="gpuUse" checked> Use the graphics card for cloned voices when it is faster (never while the page is hidden or "Go easy" is on).</label>
     </div>
-    <p class="hint" id="aboutLine">Doomscroll Lectures. Everything runs in your browser: nothing you paste, upload or record is sent anywhere. Voices by Kokoro (Apache-2.0); cloned voices use Chatterbox Turbo (Resemble AI, MIT); both run on ONNX Runtime (Microsoft, MIT). <a href="#" id="licLink">Licences</a></p>
+    <p class="hint" id="aboutLine">Doomscroll Lectures. Everything runs in your browser. Nothing you paste, upload or record is sent anywhere, unless you connect Groq in Settings to write your scripts: then the text you paste goes to Groq. Voices by Kokoro (Apache-2.0); cloned voices use Chatterbox Turbo (Resemble AI, MIT); both run on ONNX Runtime (Microsoft, MIT). <a href="#" id="licLink">Licences</a></p>
     <div class="row"><button class="btn small" id="wipeBtn" type="button">Delete all my data</button><span class="grow"></span><button class="btn ink" id="closeSettings" type="button">Close</button></div>
   </div>
 </dialog>
@@ -1106,11 +1113,11 @@ async function generate(focusLec) {
   const cfg = llmCfg();
   const mode = focusLec ? (focusLec.mode || 'explain') : document.querySelector('input[name=mode]:checked').value;
   const opts = { len: $('#len').value, level: $('#level').options[$('#level').selectedIndex].text + ' (' + $('#level').value + ')', tone: $('#tone').value, mode, focus: focusLec && focusLec.deeper ? focusLec.deeper.focus : '', photoCount: focusLec ? 0 : photos.length };
-  const trimmed = src.slice(0, 15000);
+  const trimmed = src.slice(0, 200000);          // the writers pick out the key parts of a long text themselves (engine/aiprompt.js)
   generating = true;
   const btns = [$('#genBtn'), $('#deeperBtn')].filter(Boolean); btns.forEach(b => b.disabled = true);
   $('#genBar').hidden = false; $('#genFill').style.width = '4%';
-  say(src.length > 15000 ? 'Long text: using the first 15,000 characters. Writing your script…' : 'Writing your script…');
+  say(src.length > 15000 ? 'Long text: picking out its key parts. Writing your script…' : 'Writing your script…');
   if (genAbort) genAbort.abort(); genAbort = new AbortController();
   try {
     const job = 'g' + uid();
@@ -1133,16 +1140,16 @@ async function generate(focusLec) {
     }
     let text;
     const offS = window.app.llm.onStatus ? window.app.llm.onStatus(({ job: j, text: t }) => { if (j === job && t) say(t); }) : () => {};
-    try { text = await window.app.llm.generate({ provider: 'local', writer: S.writer || 'auto', aiw: S.aiwModel === 'small' ? 'small' : 'std', schema: scriptSchema(), source: trimmed, opts: Object.assign({}, opts, { range: LEN[opts.len] }) }, buildPrompt(trimmed.slice(0, 6000), opts), [], job); } finally { off(); offS(); }
+    try { text = await window.app.llm.generate({ provider: 'local', writer: S.writer || 'auto', aiw: S.aiwModel === 'small' ? 'small' : 'std', groqModel: S.groqModel || '', schema: scriptSchema(), source: trimmed, opts: Object.assign({}, opts, { range: LEN[opts.len] }) }, buildPrompt(self.DSLAiPrompt ? self.DSLAiPrompt.fit(trimmed, self.DSLAiPrompt.BUDGET.chrome) : trimmed.slice(0, 6000), opts), [], job); } finally { off(); offS(); }
     const lec = validate(extractJSON(text || ''));
-    lec.source = trimmed.slice(0, 4000); lec.created = Date.now(); lec.mode = mode;
+    lec.source = self.DSLAiPrompt ? self.DSLAiPrompt.fit(trimmed, self.DSLAiPrompt.BUDGET.saved) : trimmed.slice(0, 4000); lec.created = Date.now(); lec.mode = mode;
     S.lectures.unshift(lec); S.lectures = S.lectures.slice(0, 40); save();
     renderLibrary();
     $('#genFill').style.width = '100%';
     if (P.exporting) { say('Done: "' + lec.title + '" is in your library. Open it after the export finishes.'); return; }
     loadLecture(lec);
     const note = window.app.llm.aiwNote ? window.app.llm.aiwNote() : '';
-    say('Done: "' + lec.title + '". Press Play.' + (note ? ' (The AI writer couldn\'t write this one, so the built-in writer did: ' + note + ')' : ''));
+    say('Done: "' + lec.title + '". Press Play.' + (note ? ' (' + note + ')' : ''));
     setStatus('#playStatus', '"' + lec.title + '" is ready. Press Play.');
     $('.phone').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
   } catch (e) {
@@ -2305,7 +2312,7 @@ $('#checkBtn').onclick = async () => {
       : g.state === 'off' || g.remembered === 'off' ? 'not used for cloned voices: ' + (g.reason || g.rememberedReason || 'it did not work here')
       : 'will be tried for cloned voices the next time one speaks'));
     row('storage', 'Browser storage', c.storage ? 'works' : 'not available, so voices are downloaded again on each visit');
-    row('claude', 'Script writer', S.writer === 'builtin' ? 'the built-in writer (set in Settings), works offline' : c.aiw && c.aiw.state === 'ready' ? 'the AI writer (' + c.aiw.model + ') on your graphics card, works offline' : c.ai === 'available' ? 'Chrome\'s built-in AI on this computer, works offline' : 'the built-in writer, works offline' + (c.aiw && (c.aiw.state === 'not-set-up' || c.aiw.state === 'partial') ? '. Set up the AI writer in Settings for much better explanations' : c.aiw && c.aiw.state === 'no-gpu' ? '. The AI writer needs a graphics card that web pages can use (WebGPU)' : ''));
+    row('claude', 'Script writer', S.writer === 'builtin' ? 'the built-in writer (set in Settings), works offline' : self.DSLGroq && self.DSLGroq.hasKey() ? 'Groq (' + self.DSLGroq.modelName(S.groqModel || self.DSLGroq.MODELS[0].id) + ') with your own key, online: the text you paste goes to Groq' : c.aiw && c.aiw.state === 'ready' ? 'the AI writer (' + c.aiw.model + ') on your graphics card, works offline' : c.ai === 'available' ? 'Chrome\'s built-in AI on this computer, works offline' : 'the built-in writer, works offline' + (c.aiw && (c.aiw.state === 'not-set-up' || c.aiw.state === 'partial') ? '. Set up the AI writer in Settings for much better explanations' : c.aiw && c.aiw.state === 'no-gpu' ? '. The AI writer needs a graphics card that web pages can use (WebGPU)' : ''));
     row('saving', 'Saving files', c.saving ? 'available' : 'not available in this view');
     setStatus('#checkStatus', 'Done.'); $('#checkCopy').hidden = false;
   } catch (e) { setStatus('#checkStatus', cleanErr(e), true); }
@@ -2367,9 +2374,11 @@ async function renderAiInfo() {
   $('#aiwGet').textContent = st.state === 'partial' ? 'Finish setting up (' + gbs(st.bytes - st.stored) + ' left)' : 'Set up the AI writer (' + size + ', once)';
   $('#aiwCancel').hidden = !busy; $('#aiwModel').disabled = busy;
   $('#aiwRemove').hidden = busy || !(st.stored > 0);
-  $('#aiNudge').hidden = !(S.writer !== 'builtin' && (st.state === 'not-set-up' || st.state === 'partial'));
-  const nb = $('#aiNudgeBtn'); nb.hidden = busy;
-  if (!busy) { nb.textContent = st.state === 'partial' ? 'Finish setting it up' : 'Set it up (' + size + ', once)'; $('#aiNudge').firstChild.textContent = AIW_NUDGE; }
+  const groqOn = !!(self.DSLGroq && self.DSLGroq.hasKey());
+  $('#aiNudge').hidden = !(S.writer !== 'builtin' && !groqOn && st.state !== 'ready');
+  const nb = $('#aiNudgeBtn'); nb.hidden = busy || !(st.state === 'not-set-up' || st.state === 'partial');
+  if (!busy) { nb.textContent = st.state === 'partial' ? 'Finish setting up the graphics-card writer' : 'Use my graphics card (' + size + ', once)'; $('#aiNudge').firstChild.textContent = AIW_NUDGE; }
+  renderGroq();
   // Chrome's own AI, only where the AI writer can't run
   const info = $('#llmInfo'), btn = $('#aiSetupBtn');
   const a = st.state === 'no-gpu' && window.app.llm.aiState ? await window.app.llm.aiState('en') : 'unavailable';
@@ -2398,6 +2407,53 @@ async function setUpAiw() {
   } finally { aiwAbort = null; $('#aiwBar').hidden = true; }
 }
 $('#aiwGet').addEventListener('click', setUpAiw);
+/* Groq: the viewer's own free key, kept in this browser only (engine/groqwriter.js) */
+(() => {
+  const sel = $('#groqModel'), G = self.DSLGroq; if (!sel || !G) return;
+  G.MODELS.forEach(m => sel.append(new Option(m.label + ': ' + m.name, m.id)));
+  sel.value = G.MODELS.some(m => m.id === S.groqModel) ? S.groqModel : G.MODELS[0].id;
+  sel.addEventListener('change', () => { S.groqModel = sel.value; save(); renderGroq(); });
+})();
+let groqState = '';
+function renderGroq(note) {
+  const G = self.DSLGroq; if (!G || !$('#groqPill')) return;
+  const on = G.hasKey(), pill = $('#groqPill');
+  pill.textContent = groqState === 'checking' ? 'Checking…' : groqState === 'bad' ? 'Key not accepted' : on ? 'Ready' : 'Not set up';
+  pill.className = 'pill' + (on && groqState !== 'bad' ? ' mastered' : '');
+  $('#groqForget').hidden = !on;
+  $('#groqSave').textContent = on ? 'Save a new key' : 'Save and check the key';
+  const model = G.modelName($('#groqModel').value || G.MODELS[0].id);
+  $('#groqInfo').textContent = note || (on
+    ? 'Groq writes your scripts with ' + model + ', using your key ending ' + G.hint() + '. The text you paste is sent to Groq (in the US) to write each script, and Groq says it doesn\'t keep it. Your key stays in this browser and only ever goes to Groq. The free plan covers about one video a minute and dozens a day.'
+    : 'Groq runs big open AI models (OpenAI\'s GPT-OSS) on its own fast servers: a script takes a few seconds and explains far better than the writers below. It needs your own free Groq key. When Groq writes, the text you paste is sent to Groq (in the US) to write the script; Groq says it doesn\'t keep it. Your key stays in this browser and only ever goes to Groq.');
+}
+$('#groqKey').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('#groqSave').click(); } });   // paste, then Enter
+$('#groqShow').addEventListener('click', () => { const i = $('#groqKey'); const show = i.type === 'password'; i.type = show ? 'text' : 'password'; $('#groqShow').textContent = show ? 'Hide' : 'Show'; });
+$('#groqSave').addEventListener('click', async () => {
+  const G = self.DSLGroq, i = $('#groqKey'), k = i.value.trim();
+  if (!k) { i.focus(); renderGroq(G.hasKey() ? 'Paste a new key above to replace the saved one.' : 'Paste your Groq key above first.'); return; }
+  if (!G.looksLikeKey(k)) { renderGroq('That doesn\'t look like a Groq API key. Groq keys start with gsk_ and are about 56 characters long.'); return; }
+  groqState = 'checking'; renderGroq('Checking the key with Groq…'); $('#groqSave').disabled = true;
+  try {
+    const r = await G.check(k);
+    G.setKey(k); i.value = ''; i.type = 'password'; $('#groqShow').textContent = 'Show'; groqState = '';
+    await renderAiInfo();         // first the rest of the panel, then the confirmation on top (renderAiInfo redraws Groq's lines too)
+    renderGroq(r.models.length ? 'The key works. Groq now writes your scripts: paste your text and press Make my video.' : 'The key works, but Groq doesn\'t offer the GPT-OSS models to it right now, so the next writer is used instead.');
+  } catch (e) {
+    if (e && e.code === 'key') { groqState = 'bad'; renderGroq(e.message); }
+    else if (e && (e.code === 'net' || e.code === 'server' || e.code === 'blocked' || e.code === 'rate')) {
+      try { G.setKey(k); i.value = ''; } catch (x) { /* kept below */ }
+      groqState = ''; await renderAiInfo(); renderGroq('Saved, but Groq couldn\'t check it just now (' + e.message + ') It is tried when you make a video.');
+    } else { groqState = ''; renderGroq(String((e && e.message) || e)); }
+  } finally { $('#groqSave').disabled = false; }
+});
+$('#groqForget').addEventListener('click', async () => {
+  const b = $('#groqForget');
+  if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Click again to forget the key'; return; }
+  b.dataset.armed = ''; b.textContent = 'Forget the key';
+  self.DSLGroq.forget(); groqState = ''; await renderAiInfo(); renderGroq('The key is gone from this browser. (To cancel it completely, delete it at console.groq.com/keys too.)');
+});
+$('#groqNudgeBtn').addEventListener('click', () => { $('#settingsBtn').click(); setTimeout(() => { const i = $('#groqKey'); if (i) { i.scrollIntoView({ block: 'center' }); i.focus(); } }, 50); });
 $('#aiNudgeBtn').addEventListener('click', setUpAiw);
 $('#aiwCancel').addEventListener('click', () => { if (aiwAbort) aiwAbort.abort(); });
 $('#aiwRemove').addEventListener('click', async () => {
@@ -2616,7 +2672,7 @@ $('#streakOn').addEventListener('change', e => { S.streakOn = e.target.checked; 
 $('#hideGame').addEventListener('change', e => { S.hideGame = e.target.checked; save(); renderStats(); });
 $('#wipeBtn').onclick = () => {
   if ($('#wipeBtn').dataset.armed !== '1') { $('#wipeBtn').dataset.armed = '1'; $('#wipeBtn').textContent = 'Click again to delete everything'; return; }
-  try { localStorage.removeItem('dsl.v1'); localStorage.removeItem('dsl.chars'); } catch (e) {}
+  try { localStorage.removeItem('dsl.v1'); localStorage.removeItem('dsl.chars'); localStorage.removeItem('dsl.groqKey'); } catch (e) {}
   // voice clips, cloned voices, voiceovers and the voice model live in IndexedDB
   const drop = name => new Promise(res => { try { const r = indexedDB.deleteDatabase(name); r.onsuccess = r.onerror = r.onblocked = () => res(); } catch (e) { res(); } });
   Promise.resolve(window.app.models.remove()).catch(() => {}).then(() => idbClose()).then(() => drop('dsl')).then(() => drop('dsl-engine')).then(() => location.reload());
