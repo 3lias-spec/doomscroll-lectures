@@ -306,7 +306,10 @@
       return t;
     }
     /** text -> phoneme string in Kokoro's alphabet */
-    function phonemize(text) {
+    function phonemize(text) { return words(text).ph; }
+    /** text -> { ph: the same phoneme string, words: [{ w: the spoken word, a, b: where its sounds sit in ph }] }, so the
+        voice's timing of each sound can be turned into the timing of each word */
+    function words(text) {
       const chunks = normalize(text).split(' ').filter(Boolean);
       const toks = [];
       for (const ch of chunks) {
@@ -336,9 +339,17 @@
       }
       let out = '';
       for (const t of toks) { if (!t.p) { if (t.ws && out && !out.endsWith(' ')) out += ' '; continue; } out += t.p + (t.ws ? ' ' : ''); }
-      return out.replace(/\s+([;:,.!?…])/g, '$1').replace(/\s+/g, ' ').trim();
+      const ph = out.replace(/\s+([;:,.!?…])/g, '$1').replace(/\s+/g, ' ').trim();
+      const list = []; let at = 0;
+      for (const t of toks) {
+        if (t.punct || !t.p) continue;
+        const p = t.p.replace(/\s+/g, ' ').trim(), a = p ? ph.indexOf(p, at) : -1;
+        if (a < 0) continue;
+        list.push({ w: t.text, a, b: a + p.length }); at = a + p.length;
+      }
+      return { ph, words: list };
     }
-    return { phonemize, normalize, lookup: w => lexWord(w, null, { futureVowel: null, futureTo: false }), oov: w => fallback(w) };
+    return { phonemize, words, normalize, lookup: w => lexWord(w, null, { futureVowel: null, futureTo: false }), oov: w => fallback(w) };
   }
 
   const api = { create, applyStress };

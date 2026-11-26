@@ -2,7 +2,8 @@ Doomscroll Lectures (stand-alone website)
 =========================================
 
 This folder is the whole app. It runs in the browser and needs no server code: voices, cloned voices, background
-removal and video export all run on the visitor's own device. Scripts too, unless you connect Groq (see below).
+removal and video export all run on the visitor's own device. Scripts too, unless you sign in to OpenRouter or connect
+Groq (see below).
 
 Put it online (free)
 - GitHub Pages: create a public repository, upload everything in this folder (keep the folders), then
@@ -13,8 +14,14 @@ Run it on your own computer
 - Unzip the folder and double-click index.html. Chrome or Edge work best. Nothing needs to be installed and it
   works offline, apart from the one-time download of the voice-copy files for cloned voices.
 
-Better scripts (optional): Groq, or the AI writer on your own graphics card
-- Best and fastest: Groq. Settings -> Script writer -> paste your own free Groq API key (make one at
+Better scripts (optional): OpenRouter, Groq, or the AI writer on your own graphics card
+- Easiest: OpenRouter. On the website, Settings -> Script writer -> "Sign in with OpenRouter" (or the button under "Make
+  my video"). You sign in on OpenRouter's own page with your own free account and are sent back; there is no key to
+  copy. OpenRouter's free AI models then write the scripts: about 50 videos a day, at no cost. OpenRouter accounts are for
+  people 18 and older. When OpenRouter writes, the text you paste is sent to OpenRouter and to the company that runs the
+  free model, which may keep it or use it to train its models. Signing in only works on a web address (not when the
+  app is opened from this folder); here you can paste a key made at https://openrouter.ai/keys instead.
+- Fast, with your own key: Groq. Settings -> Script writer -> paste your own free Groq API key (make one at
   https://console.groq.com/keys). Big open AI models (OpenAI's open-weight GPT-OSS 120B, or the faster 20B) then write
   each script on Groq's servers in a few seconds, and explain far better than anything that fits on a computer. Long
   texts are fine: the app picks out the key parts of every section to fit Groq's free plan (8,000 tokens a minute,

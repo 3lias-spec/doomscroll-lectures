@@ -1,16 +1,16 @@
 # Doomscroll Lectures
 
-Paste a textbook passage or your homework and get a short TikTok-style explainer video: a narrated script, a whiteboard where key terms pop in, word-by-word captions, a character who reacts, and a quick quiz at the end. Save it as an MP4 small enough for Discord.
+Paste a textbook passage or your homework and get a short TikTok-style explainer video: a narrated script, a whiteboard that shows each step's equations, the key sentence and graphs as they're said, captions that follow the voice word by word, a character who reacts, and a quick quiz at the end. A long guide can become a series of short videos, one part after another. Save it as an MP4 small enough for Discord.
 
 **Open the app: https://3lias-spec.github.io/doomscroll-lectures/**
 
-It's free and needs no account. Everything runs in your browser: nothing you paste, upload or record is sent anywhere, unless you connect Groq to write your scripts (see below). Then the text you paste goes to Groq.
+It's free and needs no account. Everything runs in your browser: nothing you paste, upload or record is sent anywhere, unless you sign in to OpenRouter or connect Groq to write your scripts (see below). Then the text you paste goes to that service.
 
 ## Use it on your own computer
 1. Click **Code → Download ZIP** at the top of this page and unzip it.
 2. Double-click `index.html`.
 
-It works offline after that (except Groq, which is online).
+It works offline after that (except OpenRouter and Groq, which are online).
 
 ## What you need
 - A recent Chrome or Edge on a computer. Firefox, Safari and phones haven't been tested.
@@ -18,9 +18,13 @@ It works offline after that (except Groq, which is online).
 - Cloned voices need a one-time 476 MB download of Resemble AI's Chatterbox files. The app fetches them for you from Hugging Face and checks every piece.
 
 ## Better explanations: connect an AI writer
-Without one, the app's built-in writer builds the script from your own sentences, which is quick but plain. Two AI writers explain the material properly, with a worked example and a quiz:
+Without one, the app's built-in writer builds the script from your own sentences, which is quick but plain. These AI writers explain the material properly, with a worked example, the board filled with each step, and a quiz:
 
-- **Groq (best, online).** Get a free key at [console.groq.com/keys](https://console.groq.com/keys) and paste it in **Settings → Script writer** (or press *Connect Groq* under *Make my video*). Big open AI models, OpenAI's open-weight GPT-OSS 120B (or the faster 20B), then write each script on Groq's servers in a few seconds. Long guides are fine: the app picks out the key parts of every section to fit Groq's free plan (about one video a minute and dozens a day).
+- **OpenRouter (easiest, online, 18 and older).** Press *Sign in with OpenRouter* under *Make my video* (or in **Settings → Script writer**). You sign in on OpenRouter's own page with your own free account and come straight back: there's no key to copy. OpenRouter's free AI models then write your scripts, about 50 videos a day at no cost.
+  - OpenRouter accounts are only for people 18 and older.
+  - When OpenRouter writes, the text you paste is sent to OpenRouter and to the company that runs the free model, which may keep it or use it to train its models.
+  - Signing in only works on the website. In the downloaded copy you can paste a key made at [openrouter.ai/keys](https://openrouter.ai/keys) instead.
+- **Groq (fast, online, your own key).** Get a free key at [console.groq.com/keys](https://console.groq.com/keys) and paste it in **Settings → Script writer** (or press *Connect Groq* under *Make my video*). Big open AI models, OpenAI's open-weight GPT-OSS 120B (or the faster 20B), then write each script on Groq's servers in a few seconds. Long guides are fine: the app picks out the key parts of every section to fit Groq's free plan (about one video a minute and dozens a day).
   - When Groq writes, the text you paste is sent to Groq in the US. Groq says it doesn't keep it.
   - Your key stays in your own browser and is only ever sent to Groq. Every person who uses the app adds their own free key. **Never put a key into the app's files or into a repository: anyone could read it there.**
   - On the website your key is kept for that site only. In the downloaded copy (double-clicked `index.html`), the browser may let other pages opened from files on your computer see it, so use the website or only open files you trust.
@@ -29,8 +33,8 @@ Without one, the app's built-in writer builds the script from your own sentences
   - **Your PC:** the model leaves the graphics card a minute after you switch away from the page (or ten minutes after the last script), so it won't hold on to the card while you game.
   - **Removing it:** Settings → Script writer → *Remove the AI writer* deletes the download.
 
-When both are set up, Groq writes. If Groq can't (no internet, the free limit is used up), the AI writer on your computer or the built-in writer takes over, and the app says why.
+When several are set up, the first one in the list writes. If it can't (no internet, the free limit is used up), the next one takes over, and the app says why.
 
 ## Credits
 - The built-in character is drawn by LisadiKaprio ([“Kuudere Visual Novel Sprite”](https://opengameart.org/node/117723), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), with mouths and small marks added. Videos made with her end with a one-line credit to the artist. Please keep it if you post them.
-- Voices: Kokoro-82M (Apache-2.0). Voice cloning: Chatterbox Turbo by Resemble AI (MIT). The AI writer: Qwen3.5 by Alibaba's Qwen team (Apache-2.0; downloaded from Hugging Face, not stored here), run with Transformers.js (Apache-2.0) and ONNX Runtime Web (MIT). Groq: OpenAI's open-weight GPT-OSS models (Apache-2.0) on Groq's servers, only with your own key. Every bundled component and its licence is listed in [LICENSES.txt](LICENSES.txt).
+- Voices: Kokoro-82M (Apache-2.0). Voice cloning: Chatterbox Turbo by Resemble AI (MIT). The AI writer: Qwen3.5 by Alibaba's Qwen team (Apache-2.0; downloaded from Hugging Face, not stored here), run with Transformers.js (Apache-2.0) and ONNX Runtime Web (MIT). OpenRouter and Groq: online AI models, only with your own account or key. Graphs are drawn by the app's own code. Every bundled component and its licence is listed in [LICENSES.txt](LICENSES.txt).

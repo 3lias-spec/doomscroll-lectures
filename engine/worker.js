@@ -11,6 +11,35 @@ const SIL = 4299;
 const bytes = async x => new Uint8Array(x instanceof Blob ? await x.arrayBuffer() : x);
 const i64 = (arr) => { const b = new BigInt64Array(arr.length); for (let i = 0; i < arr.length; i++) b[i] = BigInt(arr[i]); return b; };
 
+/* Kokoro decides how long each speech sound lasts before it makes the audio. The official file only hands out the
+   audio, so the worker adds that tensor as a second output ("durations", frames of 600 samples per input token) by
+   appending one Identity node and one output entry to the model's graph, in memory. The weights and the audio are
+   untouched, and the file in storage stays the official one. Any surprise: the unchanged file is used. */
+function withDurations(b) {
+  const varint = n => { const o = []; do { let x = n % 128; n = Math.floor(n / 128); if (n) x |= 128; o.push(x); } while (n); return o; };
+  const read = i => { let n = 0, m = 1, c; do { c = b[i++]; n += (c & 127) * m; m *= 128; } while (c & 128); return [n, i]; };
+  const str = x => Array.from(new TextEncoder().encode(x));
+  const field = (num, payload) => [...varint(num * 8 + 2), ...varint(payload.length), ...payload];
+  const node = [...field(1, str('/encoder/Cast_output_0')), ...field(2, str('durations')), ...field(3, str('durations_out')), ...field(4, str('Identity'))];
+  const vinfo = [...field(1, str('durations')), ...field(2, field(1, [8, 7]))];          // type.tensor_type.elem_type = INT64
+  const extra = Uint8Array.from([...field(1, node), ...field(12, vinfo)]);
+  for (let i = 0; i < b.length;) {
+    const start = i; let tag; [tag, i] = read(i); const num = Math.floor(tag / 8), wt = tag & 7;
+    if (wt === 0) [, i] = read(i); else if (wt === 1) i += 8; else if (wt === 5) i += 4;
+    else if (wt === 2) {
+      let len, j; [len, j] = read(i);
+      if (num === 7) {                                                    // ModelProto.graph
+        const head = [...varint(tag), ...varint(len + extra.length)], out = new Uint8Array(start + head.length + len + extra.length + (b.length - j - len));
+        out.set(b.subarray(0, start)); out.set(head, start); out.set(b.subarray(j, j + len), start + head.length);
+        out.set(extra, start + head.length + len); out.set(b.subarray(j + len), start + head.length + len + extra.length);
+        return out;
+      }
+      i = j + len;
+    } else throw new Error('not an ONNX file');
+  }
+  throw new Error('no graph');
+}
+
 async function encodeAudio(audio) {
   const r = await S.speech_encoder.run({ audio_values: new ORT.Tensor('float32', audio, [1, audio.length]) });
   return {
@@ -68,19 +97,27 @@ const H = {
     const opts = { executionProviders: m.gpu ? [{ name: 'webgpu' }] : ['wasm'], graphOptimizationLevel: 'all' };
     if (m.fold) opts.extra = { session: { disable_quant_qdq: '1' } };   // unpack 8-bit weights to floats once, at load
     if (m.data) opts.externalData = [{ path: m.dataPath, data: await bytes(m.data) }];
-    S[m.name] = await ORT.InferenceSession.create(await bytes(m.model), opts);
+    const b = await bytes(m.model);
+    if (m.name === 'kokoro') {
+      try { S[m.name] = await ORT.InferenceSession.create(withDurations(b), opts); return { durations: true }; }
+      catch (e) { /* the unchanged file below */ }
+    }
+    S[m.name] = await ORT.InferenceSession.create(b, opts);
     return {};
   },
   async unload(m) { if (S[m.name]) { try { await S[m.name].release(); } catch (e) { /* already gone */ } delete S[m.name]; } return {}; },
-  /* Kokoro: { ids:Int32Array (with the two pad tokens), style:Float32Array(256), speed } -> pcm 24 kHz */
+  /* Kokoro: { ids:Int32Array (with the two pad tokens), style:Float32Array(256), speed } -> pcm 24 kHz, and dur: how many
+     600-sample frames each input token lasts (when the model could be given that output) */
   async tts(m) {
     const r = await S.kokoro.run({
       input_ids: new ORT.Tensor('int64', i64(m.ids), [1, m.ids.length]),
       style: new ORT.Tensor('float32', m.style, [1, m.style.length]),
       speed: new ORT.Tensor('float32', new Float32Array([m.speed || 1]), [1])
     });
-    const pcm = new Float32Array(r[S.kokoro.outputNames[0]].data);
-    return { pcm, transfer: [pcm.buffer] };
+    const pcm = new Float32Array((r.waveform || r[S.kokoro.outputNames[0]]).data);
+    if (!r.durations) return { pcm, transfer: [pcm.buffer] };
+    const dur = Int32Array.from(r.durations.data, Number);              // frames of 600 samples, one per input token (pads included)
+    return { pcm, dur, transfer: [pcm.buffer, dur.buffer] };
   },
   /* audio 24 kHz -> the voice's prompt tokens, voice print and prompt features */
   async encode(m) {

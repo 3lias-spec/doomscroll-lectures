@@ -47,6 +47,39 @@
     return undangle(sp > maxChars * 0.5 ? cut.slice(0, sp) : s.slice(0, maxChars));
   }
 
+  /* ---------- long guides ----------
+     A long guide arrives condensed: "## heading" lines and "[…]" where text was left out. Headings are not sentences
+     (they would run into the next one), and a generic heading ("Introduction", "Learning objectives") is not the topic.
+     Textbook exports write y′ as y^(') and y⁗ as y^((4)). */
+  const GENERIC_HEAD = /^(?:introduction|intro|overview|summary|conclusions?|preface|contents|table of contents|learning (?:objectives|outcomes|goals)|key (?:terms|concepts|equations|ideas)|review(?: questions)?|exercises|problems|practice(?: problems)?|answers?|glossary|references|further reading|(?:chapter|section|unit|lesson|part|module|topic)\s*[\dIVX.]*(?:\s*[:.-].*)?|inledning|introduktion|sammanfattning|översikt|innehåll|övningar|uppgifter|facit|ordlista|(?:kapitel|avsnitt|del|lektion)\s*[\d.]*(?:\s*[:.-].*)?)$/i;
+  function prep(text) {
+    const lines = String(text || '').replace(/\r/g, '').replace(/\s*\[(?:…|\.\.\.)\]\s*/g, '\n').split('\n');
+    const out = [], heads = []; let firstText = true;
+    for (const raw of lines) {
+      const marked = /^\s*#{1,6}\s+/.test(raw), l = raw.replace(/^\s*#{1,6}\s+/, '').trim();
+      if (!l) { out.push(''); continue; }
+      const generic = GENERIC_HEAD.test(l.replace(/[.:]+$/, ''));
+      if (generic) continue;                                       // never a topic, never a sentence
+      if (marked) heads.push(l);                                   // section headings still say what the guide is about
+      if (marked && !firstText) { out.push(''); continue; }         // later headings would run into the next sentence
+      out.push(marked ? l : raw);
+      firstText = false;
+    }
+    const prime = t => t.replace(/\^\(\s*(?:'''|‴)\s*\)/g, '‴').replace(/\^\(\s*(?:''|″)\s*\)/g, '″').replace(/\^\(\s*['′]\s*\)/g, '′').replace(/\^\(\((\d+)\)\)/g, '^($1)');
+    return { text: prime(out.join('\n').replace(/\n{3,}/g, '\n\n').trim()), heads };
+  }
+  /* maths left in a spoken line is read out in words by the shared safety net (engine/aiprompt.js), when it is loaded */
+  const spokenNet = () => (root && root.DSLAiPrompt) || (typeof self !== 'undefined' && self.DSLAiPrompt) || (() => { try { return require('./aiprompt.js'); } catch (e) { return null; } })();
+  /* the sentence a scene is built on, short enough for the board: whole when it fits, else its first clause */
+  function boardLine(s) {
+    const t = dropAsides(s).replace(/\[[^\]]{0,80}\]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!t || t.length <= 110) return t || undefined;
+    const m = /^(.{40,108}?)[,;:–—](?=\s)/.exec(t);
+    return m ? m[1].trim() + '…' : shortPhrase(t, 100) + '…';
+  }
+  /* brackets right after a letter, digit or power are maths ("f(x)", "e^(−3x)"); other brackets are asides */
+  const dropAsides = t => String(t).replace(/\([^)]{0,80}\)/g, (m, off, s) => (/[\p{L}\p{N}′″‴^]/u.test(s.charAt(off - 1)) && m.length <= 30) ? m : ' ');
+
   /* ---------- sentences ---------- */
   function sentences(text) {
     const protect = clean(text).replace(ABBR, m => m.replace(/\./g, '\u0001'));
@@ -67,7 +100,12 @@
   const FORMULA = /(?:[\p{L}\p{N}()²³⁴ⁿ^.·×*/+\-−]+\s*){1,8}(?:=|→|->|⇌)\s*(?:[\p{L}\p{N}()²³⁴ⁿ^.·×*/+\-−]+\s*){1,8}/u;
   function findFormula(s) {
     const m = String(s).match(FORMULA); if (!m) return null;
-    const f = m[0].trim().replace(/[.,;:]+$/, '');
+    // the match can carry words on both sides ("of the form y=x^2+C is a solution"): keep the run of maths around the "="
+    const mathy = t => /[\d=+\-−*/^×·()²³⁴ⁿ′″‴→⇌<>]/.test(t) || /^\p{L}[,.;:]?$/u.test(t) || /^(?:sin|cos|tan|ln|log|exp|sqrt|lim)[,.;:]?$/i.test(t);
+    const toks = m[0].trim().split(/\s+/), eq = toks.findIndex(t => /=|→|->|⇌/.test(t));
+    if (eq < 0) return null;
+    let a = eq, b = eq; while (a > 0 && mathy(toks[a - 1])) a--; while (b < toks.length - 1 && mathy(toks[b + 1])) b++;
+    const f = toks.slice(a, b + 1).join(' ').replace(/[.,;:]+$/, '');
     if (!/[=→⇌]|->/.test(f) || f.length < 5 || wc(f) > 14) return null;
     // needs a symbol-ish side: digits, a single letter, a power or a chemical formula, not just words ("A = the area")
     if (!/[\d²³^]|(?:^|\s)[a-zA-Z](?:\s|$)|[A-Z][a-z]?\d/.test(f)) return null;
@@ -91,6 +129,7 @@
   /* ---------- the writer ---------- */
   function write(text, opts) {
     opts = opts || {};
+    const prepped = prep(text); text = prepped.text;
     const range = Array.isArray(opts.range) ? opts.range : [8, 9, 60];
     const all = sentences(text);
     if (all.length < 2 && wc(text) < 25) throw new Error('Paste at least a paragraph so there is something to explain.');
@@ -105,8 +144,8 @@
        Without a dictionary of word classes, the words around a word tell nouns from verbs: a noun often follows "the" or
        starts a sentence; a verb is often followed by "the". */
     const DET = sv ? new Set('en ett den det de denna detta dessa sin sitt sina deras dess vår vårt våra'.split(' ')) : new Set('the a an its their this these that his her our your each every'.split(' '));
-    const GENERIC = sv ? new Set('process sätt del resultat exempel ekvation fråga svar metod steg orsak sak saker'.split(' '))
-      : new Set('process way part result example equation question answer method step reason thing overall main key important following number amount kind type form use lot side'.split(' '));
+    const GENERIC = sv ? new Set('process sätt del resultat exempel ekvation fråga svar metod steg orsak sak saker lösning värde funktion'.split(' '))
+      : new Set('process way part result example equation question answer method step reason thing overall main key important following number amount kind type form use lot side solution value function'.split(' '));
     const nounish = new Map(), verbish = new Map();
     const bump = (m, w) => m.set(w, (m.get(w) || 0) + 1);
     sents.forEach(s => {
@@ -156,6 +195,7 @@
       return '';
     })();
     const headWords = new Set(words(heading).filter(w => !STOP.has(w)).map(stem));
+    const secHeads = prepped.heads.map(h => ' ' + words(h).filter(w => !STOP.has(w)).map(stem).join(' ') + ' ');
     const phraseCount = new Map(), firstSeen = new Map(), variants = new Map();
     const display = { has: k => variants.has(k), set: (k, v) => { if (!variants.has(k)) variants.set(k, new Map([[v, 1]])); }, get: k => {
       const m = variants.get(k); if (!m) return undefined; let best = null, bv = -1; m.forEach((c, v) => { if (c > bv) { best = v; bv = c; } }); return best; } };
@@ -195,6 +235,8 @@
       if (c < 2 && !defs.has(k) && !isSubj0) sc *= 0.35;
       if (isSubj0) sc *= 2;
       if (parts.some(w => headWords.has(w))) sc *= 2;
+      const inHeads = secHeads.filter(h => h.includes(' ' + k + ' ')).length;   // a phrase that names several sections is what the guide is about
+      if (inHeads >= 2) sc *= 1 + Math.min(3, inHeads) * (n >= 2 ? 1.2 : 0.4);
       if (subj0Key && (k === subj0Key || (n === 1 && subj0Key.split(' ').pop() === k))) sc *= 2.5;
       if (homework && /\b(?:theorem|law|rule|formula|principle|equation|method|sats|satsen|lag|lagen|regel|regeln|formel|formeln)\b/i.test(disp)) sc *= 4;
       const head = lowDisp[n - 1];
@@ -267,9 +309,10 @@
     /* narration from a source sentence: spoken, short, no symbols */
     const formulaOf = new Map();
     const speakable = (s, maxW) => {
-      let t = String(s).replace(/\([^)]{0,80}\)/g, ' ').replace(/\[[^\]]{0,80}\]/g, ' ').replace(/["“”]/g, '').replace(/\s+/g, ' ').trim();
+      let t = dropAsides(s).replace(/\[[^\]]{0,80}\]/g, ' ').replace(/["“”]/g, '').replace(/\s+/g, ' ').trim();
       const f = findFormula(t); if (f) t = t.replace(f, speakFormula(f, sv));
       t = t.replace(/%/g, sv ? ' procent' : ' percent').replace(/&/g, sv ? ' och ' : ' and ').replace(/\s*[;:]\s*/g, ', ').replace(/\s+/g, ' ');
+      const net = spokenNet(); if (net && net.spoken) t = net.spoken(t, sv ? 'sv' : 'en');
       return endDot(cutWords(t, maxW));
     };
     // a sentence that leans on the one before is read together with it
@@ -291,6 +334,9 @@
     };
 
     const isAre = t => { const w = String(t).trim().split(/\s+/).pop(); return (/(?:[^su]s|ies)$/i.test(w) || (/(?:ae|ia)$/.test(w) && !/^\p{Lu}/u.test(w))) && !/(?:ss|us|is|sis)$/i.test(w) ? 'are' : 'is'; };
+    // "what a differential equation is": a thing you can count gets "a"; ideas and substances ("photosynthesis") don't
+    const COUNT = /(?:equation|function|theorem|triangle|circle|angle|cell|atom|molecule|number|fraction|polynomial|derivative|integral|vector|matrix|graph|force|reaction|bond|organism|treaty|law|rule|formula|principle|model|method|variable|ratio|sequence|series|limit|proof|machine|engine|organ|gland|planet|star|wave|current|circuit|word|clause|sentence|verb|noun|poem|novel|war|revolution|empire|state|system)$/i;
+    const withA = t => sv || !t || !/^\p{Ll}/u.test(t) || /^(?:a|an|the|this|that|your|our|their)\s/i.test(t) || isAre(t) === 'are' || !COUNT.test(String(t).trim()) ? t : (/^[aeiou]/i.test(t) ? 'an ' : 'a ') + t;
     const [minS, maxS, secs] = range;
     const wordBudget = Math.round(secs * 2.5);
     const fixed = 6;                                            // hook, stakes, promise, guess, recap, question
@@ -328,8 +374,8 @@
       hwRecallA: 'Jag skriver upp vad som ges och vad som frågas, väljer regeln, räknar steg för steg och kontrollerar svaret.',
       given: 'Givet', asked: 'Sökt', steps: 'Steg', recapTitle: 'Sammanfattning', exampleTitle: 'Exempel'
     } : {
-      hookQ: t => 'What ' + isAre(t) + ' ' + t + ', really?', hookBig: t => shortPhrase('What ' + isAre(t) + ' ' + t, 39) + '?',
-      hookSay: t => 'Do you actually know what ' + t + ' ' + isAre(t) + '? In a minute, you will.',
+      hookQ: t => 'What ' + isAre(t) + ' ' + withA(t) + ', really?', hookBig: t => shortPhrase('What ' + isAre(t) + ' ' + withA(t), 39) + '?',
+      hookSay: t => 'Do you actually know what ' + withA(t) + ' ' + isAre(t) + '? In a minute, you will.',
       stakes: t => 'Once you get ' + t + ', the rest of this topic gets much easier.',
       loop: (a, b) => 'By the end, you will be able to explain ' + a + (b ? ' and ' + b : '') + ' in your own words.',
       predict: t => t ? 'Pause and guess: what do you think ' + t + ' ' + isAre(t) + '?' : 'Pause and guess: what do you think comes next?',
@@ -337,10 +383,10 @@
       exampleLead: 'Here is how it plays out: ',
       recapSay: (a, b, c) => 'Quick recap: ' + [a, b, c].filter(Boolean).join(', ') + '.',
       recapFacts: f => 'Quick recap. ' + f.join('. ') + '.',
-      question: t => 'So, can you explain what ' + t + ' ' + isAre(t) + '?',
+      question: t => 'So, can you explain what ' + withA(t) + ' ' + isAre(t) + '?',
       quizWhich: d => 'Which term matches this description: "' + d + '"?',
       quizBlank: s => 'Fill in the blank: ' + s,
-      recallQ: t => 'In your own words, explain what ' + t + ' ' + isAre(t) + '.',
+      recallQ: t => 'In your own words, explain what ' + withA(t) + ' ' + isAre(t) + '.',
       deeper: t => 'More about ' + t,
       focus: t => 'Explain ' + t + ' in more depth, using the source as context.',
       hwHook: 'Stuck on this task? Let us crack the method together.', hwBig: 'Let us crack it',
@@ -420,7 +466,7 @@
         const items = [];
         if (t) { items.push('*' + shortPhrase(tName(t), 30) + '*'); used.add(t.key); }
         if (def && !f) items.push(shortPhrase(def[2], 34));
-        scenes.push({ type: 'concept', pose: f ? 'point' : POSES_CONCEPT[k % POSES_CONCEPT.length], narration: sayOf(si, 30, k > 0 && !(k - 1 === Math.floor((concepts.length - 1) / 2) && concepts.length > 1) ? [concepts[k - 1]] : []), screen: { title: shortPhrase(titleCase(tName(t)), 40), formula: f ? toLatex(f) : undefined, items: f ? items.slice(0, 1) : items } });
+        scenes.push({ type: 'concept', pose: f ? 'point' : POSES_CONCEPT[k % POSES_CONCEPT.length], narration: sayOf(si, 30, k > 0 && !(k - 1 === Math.floor((concepts.length - 1) / 2) && concepts.length > 1) ? [concepts[k - 1]] : []), screen: { title: shortPhrase(titleCase(tName(t)), 40), text: boardLine(sents[si]), formula: f ? toLatex(f) : undefined, items: f ? items.slice(0, 1) : items } });
         if (k === Math.floor((concepts.length - 1) / 2) && concepts.length > 1) {
           const nxt = sents[concepts[k + 1]] || '', dm = nxt.match(DEF), dk = dm ? words(dm[1]).filter(w => !STOP.has(w)).map(stem).join(' ') : '';
           const dt = dk && terms.find(u => u.key === dk);
@@ -432,7 +478,7 @@
       if (exIdx >= 0) {
         const s = sents[exIdx]; const f = findFormula(s);
         const isEx = EX.test(s), tt = termOf(s);
-        scenes.push({ type: 'example', pose: 'happy', narration: sayOf(exIdx, 32, []), screen: { title: isEx ? T.exampleTitle : (sv ? 'Så hänger det ihop' : 'Putting it together'), formula: f ? toLatex(f) : undefined, items: f ? [] : [tt ? '*' + shortPhrase(tName(tt), 30) + '*' : shortPhrase(s.replace(EX, '').replace(/^[\s,]+/, ''), 34)] } });
+        scenes.push({ type: 'example', pose: 'happy', narration: sayOf(exIdx, 32, []), screen: { title: isEx ? T.exampleTitle : (sv ? 'Så hänger det ihop' : 'Putting it together'), text: f ? undefined : boardLine(sents[exIdx]), formula: f ? toLatex(f) : undefined, items: f ? [] : [tt ? '*' + shortPhrase(tName(tt), 30) + '*' : shortPhrase(s.replace(EX, '').replace(/^[\s,]+/, ''), 34)] } });
       }
       const rec = strong.concat(terms.filter(t => !t.strong)).slice(0, 3).map(t => shortPhrase(tName(t), 30));
       const facts = []; let fw = 0;
@@ -473,6 +519,8 @@
       const nextTerm = terms.find(t => !used.has(t.key) && t !== terms[0]) || terms[1];
       if (nextTerm) deeper = { label: shortPhrase(T.deeper(tName(nextTerm)), 40), focus: T.focus(lowName(nextTerm)) };
     }
+    const net = spokenNet();                                       // nothing the voice can't read, in any line
+    if (net && net.spoken) scenes.forEach(s => { s.narration = net.spoken(s.narration, sv ? 'sv' : 'en'); });
     return { title: title || cap1(topic), language: sv ? 'sv' : 'en', scenes: scenes.slice(0, 14), quiz: quiz.slice(0, 3), deeper, writer: 'built-in' };
   }
 

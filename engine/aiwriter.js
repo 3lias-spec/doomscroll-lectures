@@ -228,7 +228,7 @@
     }, 5000);
     if (signal) signal.addEventListener('abort', stop, { once: true });
     try {
-      const r = await call({ type: 'write', messages, max: 1300 }, d => { last = Date.now(); started = true; text += d.text; onText && onText(text); });
+      const r = await call({ type: 'write', messages, max: 1700 }, d => { last = Date.now(); started = true; text += d.text; onText && onText(text); });
       return { text, tokens: r.tokens, seconds: r.seconds };
     } finally { clearInterval(stall); if (signal) signal.removeEventListener('abort', stop); writing = false; armIdle(); }
   }

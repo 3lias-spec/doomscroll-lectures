@@ -378,23 +378,44 @@
     flush();
     return out;
   }
-  function trimQuiet(pcm, keep = 0.05) {
+  /* silence off both ends (a little kept); cut = how many samples came off the front */
+  function trimInfo(pcm, keep = 0.05) {
     const thr = 0.004, pad = Math.round(SR * keep); let a = 0, z = pcm.length;
     while (a < z && Math.abs(pcm[a]) < thr) a++; while (z > a && Math.abs(pcm[z - 1]) < thr) z--;
     a = Math.max(0, a - pad); z = Math.min(pcm.length, z + pad);
-    return (a === 0 && z === pcm.length) ? pcm : pcm.slice(a, z);
+    return { pcm: (a === 0 && z === pcm.length) ? pcm : pcm.slice(a, z), cut: a };
   }
+  const trimQuiet = (pcm, keep) => trimInfo(pcm, keep).pcm;
+  /** phonemes -> { pcm, at }. at[i] = when the sound of phoneme character i starts, in seconds from the start of pcm, and
+      at[length] = where the speech ends. It comes from the model's own duration of every sound (600 samples a frame), so
+      captions can follow the voice exactly. at is null when the worker can't give durations (an older cached worker). */
   async function kokoroPcm(phonemes, preset, speed, st0, front) {
-    let ids = toIds(phonemes);
-    if (!ids.length) return new Float32Array(Math.round(SR * 0.2));
+    const v = st.manifest.vocab, ids = [], owner = new Int32Array(phonemes.length).fill(-1);
+    for (let i = 0; i < phonemes.length; i++) { const id = v[phonemes[i]]; if (id !== undefined) { owner[i] = ids.length; ids.push(id); } }
+    if (!ids.length) return { pcm: new Float32Array(Math.round(SR * 0.2)), at: null };
     if (ids.length > 500) {            // too long for one pass: split at a space near the middle
       const mid = phonemes.lastIndexOf(' ', Math.floor(phonemes.length / 2)); const k = mid > 0 ? mid : Math.floor(phonemes.length / 2);
       const [a, b] = await Promise.all([kokoroPcm(phonemes.slice(0, k), preset, speed, st0, front), kokoroPcm(phonemes.slice(k), preset, speed, st0, front)]);
-      const out = new Float32Array(a.length + b.length); out.set(a); out.set(b, a.length); return out;
+      const out = new Float32Array(a.pcm.length + b.pcm.length); out.set(a.pcm); out.set(b.pcm, a.pcm.length);
+      let at = null;
+      if (a.at && b.at) { at = new Float32Array(phonemes.length + 1); at.set(a.at.subarray(0, k)); const off = a.pcm.length / SR; for (let i = k; i <= phonemes.length; i++) at[i] = b.at[i - k] + off; }
+      return { pcm: out, at };
     }
     const padded = new Int32Array(ids.length + 2); padded.set(ids, 1);
     const r = await ttsPool.submit(w => { if (dead(st0)) throw new Error('cancelled'); return w.call({ type: 'tts', ids: padded, style: styleFor(preset, ids.length), speed }); }, front, st0.sc);
-    return trimQuiet(r.pcm);
+    const t = trimInfo(r.pcm);
+    let at = null;
+    if (r.dur && r.dur.length === padded.length) {
+      const start = new Float64Array(padded.length + 1);
+      for (let i = 0; i < padded.length; i++) start[i + 1] = start[i] + r.dur[i] * 600;
+      const k = r.pcm.length / Math.max(1, start[padded.length]), lenS = t.pcm.length / SR;     // frames x 600 = samples; stretch if not
+      const toS = smp => Math.min(lenS, Math.max(0, smp * k - t.cut) / SR);
+      at = new Float32Array(phonemes.length + 1);
+      let next = padded.length - 1;                                                            // a character with no sound of its own: the next sound's start
+      for (let i = phonemes.length - 1; i >= 0; i--) { if (owner[i] >= 0) next = owner[i] + 1; at[i] = toS(start[next]); }
+      at[phonemes.length] = toS(start[padded.length - 1]);
+    }
+    return { pcm: t.pcm, at };
   }
   /** Speak a text. voice: { preset, speed } or { clone: {...}, base, speed, key }. Returns 24 kHz mono samples. */
   async function speak(text, voice, job) {
@@ -408,21 +429,26 @@
     const hit = lines.get(key);
     if (hit) { lines.delete(key); lines.set(key, hit); const pcm = await hit; if (dead(st0)) throw new Error('cancelled'); emit('tts:progress', { job, progress: 1 }); return pcm; }
     const run = (async () => {
-      const chunks = splitText(text); if (!chunks.length) return new Float32Array(Math.round(SR * 0.3));
+      const chunks = splitText(text); if (!chunks.length) { const q = new Float32Array(Math.round(SR * 0.3)); q.words = []; return q; }
       let done = 0; const total = chunks.length * (cloneV ? 2 : 1);
       const step = () => emit('tts:progress', { job, progress: ++done / total });
       const pieces = await Promise.all(chunks.map(async c => {
-        let pcm = await kokoroPcm(st.g2p.phonemize(c), preset, speed, st0, front); step();
+        const ww = st.g2p.words ? st.g2p.words(c) : { ph: st.g2p.phonemize(c), words: [] };
+        let { pcm, at } = await kokoroPcm(ww.ph, preset, speed, st0, front); step();
         if (dead(st0)) throw new Error('cancelled');
-        if (cloneV) {
+        if (cloneV) {             // the copied voice keeps the timing of the speech it was made from
           const r = await vcPool.submit(w => { if (dead(st0)) throw new Error('cancelled'); return w.call({ type: 'convert', audio: pcm, voice: cloneV }); }, front, st0.sc, { gpu: true, size: pcm.length / SR });
-          pcm = trimQuiet(r.pcm); step();
+          const t2 = trimInfo(r.pcm), k = r.pcm.length / Math.max(1, pcm.length), lenS = t2.pcm.length / SR;
+          if (at) at = at.map(x => Math.min(lenS, Math.max(0, x * k - t2.cut / SR)));
+          pcm = t2.pcm; step();
         }
-        return pcm;
+        return { pcm, words: at ? ww.words.map(w => ({ w: w.w, s: at[w.a], e: at[w.b] })) : null };
       }));
       if (dead(st0)) throw new Error('cancelled');
-      const gap = Math.round(SR * 0.14), len = pieces.reduce((a2, p) => a2 + p.length, 0) + gap * (pieces.length - 1), out = new Float32Array(len); let o = 0;
-      for (const p of pieces) { out.set(p, o); o += p.length + gap; }
+      const gap = Math.round(SR * 0.14), len = pieces.reduce((a2, p) => a2 + p.pcm.length, 0) + gap * (pieces.length - 1), out = new Float32Array(len); let o = 0;
+      const words = pieces.every(p => p.words) ? [] : null;
+      for (const p of pieces) { out.set(p.pcm, o); if (words) p.words.forEach(w => words.push({ w: w.w, s: +(w.s + o / SR).toFixed(3), e: +(w.e + o / SR).toFixed(3) })); o += p.pcm.length + gap; }
+      out.words = words;                 // when each spoken word starts and ends (seconds), for captions that follow the voice
       return out;
     })();
     lines.set(key, run); run.catch(() => { if (lines.get(key) === run) lines.delete(key); });
@@ -772,6 +798,29 @@
     }
   }
   const sentence = e => { let m = String((e && e.message) || e || '').trim().slice(0, 240); if (m && !/[.!?)]$/.test(m)) m += '.'; return m; };
+  /* OpenRouter (engine/openrouter.js): the viewer signed in with their own free account; OpenRouter's free models write.
+     Free models come and go: when none of the chosen ones answers, the list is read again once. */
+  let orModel = '';
+  async function orRun(cfg, job, signal) {
+    const P = PR(), O = self.DSLOpenRouter, opts = Object.assign({}, cfg.opts || {}, { lang: cfg.lang, writer: 'openrouter', budget: P.BUDGET.openrouter });
+    let shown = -1, fresh = false;
+    for (;;) {
+      emit('llm:status', { job, text: 'Writing with OpenRouter\'s free AI models…' });
+      try {
+        const r = await O.write(P.messages(cfg.source, opts), { signal, models: fresh ? await O.freeModels(true) : undefined, onText: text => {
+          const lec = P.parse(text, false, cfg.lang);
+          if (lec.scenes.length !== shown) { shown = lec.scenes.length; emit('llm:delta', { job, text: headOf(lec, cfg.lang) }); }
+        } });
+        const lec = P.parse(r.text, true, cfg.lang);
+        if (!P.usable(lec)) throw new Error('OpenRouter\'s script came out too short.');
+        orModel = O.modelName(r.model);
+        return complete(lec, cfg);
+      } catch (e) {
+        if (e && e.code === 'model' && !fresh) { fresh = true; continue; }
+        throw e;
+      }
+    }
+  }
   async function generate(cfg, prompt, images, job) {
     if (!self.DSLWriter) throw new Error('The script writer could not load. Reload the page.');
     llmAbort = new AbortController(); const signal = llmAbort.signal;
@@ -780,6 +829,10 @@
     aiwNote = '';
     const why = [];
     const by = (who, name) => { lastWriter = who; aiwNote = why.length ? why.join(' ') + ' ' + name + ' wrote this one instead.' : ''; };
+    if (cfg.writer !== 'builtin' && self.DSLOpenRouter && self.DSLOpenRouter.hasKey() && self.DSLAiPrompt && cfg.source) {
+      try { const lec = await orRun(cfg, job, signal); by('openrouter', 'OpenRouter'); return JSON.stringify(lec); }
+      catch (e) { if (signal.aborted) throw new Error('Cancelled.'); why.push(sentence(e)); }
+    }
     if (cfg.writer !== 'builtin' && self.DSLGroq && self.DSLGroq.hasKey() && self.DSLAiPrompt && cfg.source) {
       try { const lec = await groqRun(cfg, job, signal); by('groq', 'Groq'); return JSON.stringify(lec); }
       catch (e) { if (signal.aborted) throw new Error('Cancelled.'); why.push(sentence(e)); }
