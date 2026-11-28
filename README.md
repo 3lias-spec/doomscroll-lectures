@@ -1,6 +1,6 @@
 # Doomscroll Lectures
 
-Paste a textbook passage or your homework and get a short TikTok-style explainer video: a narrated script, a whiteboard that shows each step's equations, the key sentence and graphs as they're said, captions that follow the voice word by word, a character who reacts, and a quick quiz at the end. A long guide can become a series of short videos, one part after another. Save it as an MP4 small enough for Discord.
+Paste a textbook passage or your homework and get a short TikTok-style explainer video, like the anime explainer shorts: two characters talk it through. Yuki explains; Momo asks what you'd ask, guesses the classic wrong answer and sums up, each in her own voice. A whiteboard shows each step's equations, the key sentence and graphs as they're said, captions follow the voices word by word, and a quick quiz comes at the end. A long guide can become a series of short videos, one part after another. Save it as an MP4 small enough for Discord.
 
 **Open the app: https://3lias-spec.github.io/doomscroll-lectures/**
 
@@ -36,5 +36,5 @@ Without one, the app's built-in writer builds the script from your own sentences
 When several are set up, the first one in the list writes. If it can't (no internet, the free limit is used up), the next one takes over, and the app says why.
 
 ## Credits
-- The built-in character is drawn by LisadiKaprio ([“Kuudere Visual Novel Sprite”](https://opengameart.org/node/117723), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), with mouths and small marks added. Videos made with her end with a one-line credit to the artist. Please keep it if you post them.
+- The two built-in characters, Yuki and Momo, are drawn by sutemo ([“Female Character Sprite for Visual Novel”](https://sutemo.itch.io/female-character), free for personal and commercial projects), with small marks added. Videos that show them end with a one-line credit to the artist. Please keep it if you post them. Under **Your characters** you can switch to one character, rename them, pick the student's voice or upload your own pictures.
 - Voices: Kokoro-82M (Apache-2.0). Voice cloning: Chatterbox Turbo by Resemble AI (MIT). The AI writer: Qwen3.5 by Alibaba's Qwen team (Apache-2.0; downloaded from Hugging Face, not stored here), run with Transformers.js (Apache-2.0) and ONNX Runtime Web (MIT). OpenRouter and Groq: online AI models, only with your own account or key. Graphs are drawn by the app's own code. Every bundled component and its licence is listed in [LICENSES.txt](LICENSES.txt).

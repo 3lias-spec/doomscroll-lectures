@@ -744,10 +744,10 @@
     const P = PR(), W = self.DSLAiWriter, opts = Object.assign({}, cfg.opts || {}, { lang: cfg.lang, writer: 'local' });
     let shown = -1;
     const r = await W.write(cfg.aiw || 'std', P.messages(cfg.source, opts), text => {
-      const lec = P.parse(text, false, cfg.lang);
+      const lec = P.parse(text, false, cfg.lang, opts.duo);
       if (lec.scenes.length !== shown) { shown = lec.scenes.length; emit('llm:delta', { job, text: headOf(lec, cfg.lang) }); }
     }, m => emit('llm:status', { job, text: m }), signal);
-    const lec = P.parse(r.text, true, cfg.lang);
+    const lec = P.parse(r.text, true, cfg.lang, opts.duo);
     if (!P.usable(lec)) throw new Error('The AI writer\'s script came out too short.');
     complete(lec, cfg); lec.writer = 'ai';
     lec.stats = { tokens: r.tokens, seconds: Math.round(r.seconds) };
@@ -773,10 +773,10 @@
       let shown = -1;
       try {
         const r = await G.write(P.messages(cfg.source, opts), { model, signal, effort, onText: text => {
-          const lec = P.parse(text, false, cfg.lang);
+          const lec = P.parse(text, false, cfg.lang, opts.duo);
           if (lec.scenes.length !== shown) { shown = lec.scenes.length; emit('llm:delta', { job, text: headOf(lec, cfg.lang) }); }
         } });
-        const lec = P.parse(r.text, true, cfg.lang);
+        const lec = P.parse(r.text, true, cfg.lang, opts.duo);
         if (!P.usable(lec) && r.finish === 'length' && !effort) { effort = 'low'; continue; }   // careful reasoning used up the room: once more, quicker
         if (!P.usable(lec)) throw new Error('Groq\'s script came out too short.');
         complete(lec, cfg); lec.writer = 'groq';
@@ -808,10 +808,10 @@
       emit('llm:status', { job, text: 'Writing with OpenRouter\'s free AI models…' });
       try {
         const r = await O.write(P.messages(cfg.source, opts), { signal, models: fresh ? await O.freeModels(true) : undefined, onText: text => {
-          const lec = P.parse(text, false, cfg.lang);
+          const lec = P.parse(text, false, cfg.lang, opts.duo);
           if (lec.scenes.length !== shown) { shown = lec.scenes.length; emit('llm:delta', { job, text: headOf(lec, cfg.lang) }); }
         } });
-        const lec = P.parse(r.text, true, cfg.lang);
+        const lec = P.parse(r.text, true, cfg.lang, opts.duo);
         if (!P.usable(lec)) throw new Error('OpenRouter\'s script came out too short.');
         orModel = O.modelName(r.model);
         return complete(lec, cfg);

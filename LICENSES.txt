@@ -21,12 +21,14 @@ SCRIPT WRITING
 
 PICTURES
 - U2-Net small (U2NETP), used to cut characters out of busy backgrounds. Copyright Xuebin Qin and others. Apache License 2.0.
-- The built-in character: "Kuudere Visual Novel Sprite" by LisadiKaprio, https://opengameart.org/node/117723
-  Licensed under Creative Commons Attribution 4.0 International (CC BY 4.0): https://creativecommons.org/licenses/by/4.0/
-  Changed from the original: cropped to the waist up and enlarged; an open mouth (talking) and a small round mouth
-  (surprised) painted over the original mouth; small marks added next to the head (sparkles, an exclamation mark,
-  thought bubbles, a sweat drop and a scribble). The edited pictures are in engine/character-art.js. Videos made with
-  the built-in character show "Character art: LisadiKaprio (CC BY 4.0)" on their last screen.
+- The built-in characters, Yuki (the teacher) and Momo (the student): "Female Character Sprite for Visual Novel" by
+  sutemo, https://sutemo.itch.io/female-character. The artist's terms: "This sprite can be used in personal or
+  commercial projects. however you can't resell the sprite on its own." Made from the artist's layered file: for each
+  character one hair style and colour, one outfit and the accessories (glasses; a flower clip) switched on, with one
+  of the artist's own faces for each expression, then flattened, cropped and scaled; small marks added next to the
+  head (a glint, sparkles, an exclamation mark, thought bubbles, a sweat drop and a scribble). Only the finished
+  pictures are included (engine/character-art.js and engine/character-art-2.js), not the artist's file. Videos that
+  show the built-in characters end with "Character art: sutemo" on their last screen.
 
 RUNTIME AND LIBRARIES
 - ONNX Runtime Web (1.30 for voices; 1.31 inside Transformers.js for the AI writer). Copyright (c) Microsoft Corporation. MIT License.

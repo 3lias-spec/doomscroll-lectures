@@ -10,6 +10,13 @@ Put it online (free)
   Settings -> Pages -> Deploy from branch -> main / root. The site appears at https://<you>.github.io/<repository>/
 - Any static web host works the same way (Netlify, Cloudflare Pages, your school's web space): upload the folder as it is.
 
+Two characters, like the anime explainer shorts
+- By default two characters talk the topic through: Yuki, the teacher, explains, and Momo, the student, asks what you
+  would ask, guesses the classic wrong answer and sums up. Each has her own voice, the captions show who is talking
+  (the student's have a pink outline), and whoever talks is drawn in front. Every script writer writes the
+  conversation; a script written for one character gets the student's questions added. Under "Your characters" you can
+  switch to one character, rename both, upload your own pictures for each and pick the student's voice.
+
 Run it on your own computer
 - Unzip the folder and double-click index.html. Chrome or Edge work best. Nothing needs to be installed and it
   works offline, apart from the one-time download of the voice-copy files for cloned voices.
@@ -45,5 +52,6 @@ Notes
   so about 500 MB of free disk space is needed. Private or incognito windows may not be able to keep files this big:
   use a normal window.
 - Licences for the bundled components are in LICENSES.txt.
-- The built-in character is drawn by LisadiKaprio ("Kuudere Visual Novel Sprite", CC BY 4.0, edited). If you post
-  videos made with her, the credit on their last screen covers the artist's licence: keep it in.
+- The two built-in characters, Yuki and Momo, are drawn by sutemo ("Female Character Sprite for Visual Novel",
+  https://sutemo.itch.io/female-character), free for personal and commercial projects. Videos that show them end with
+  a one-line credit to the artist.

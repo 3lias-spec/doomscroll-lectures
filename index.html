@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Doomscroll Lectures</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ffd23f'/%3E%3Ccircle cx='32' cy='38' r='18' fill='%232ec4b6'/%3E%3Ccircle cx='25' cy='34' r='4' fill='%23fff'/%3E%3Ccircle cx='39' cy='34' r='4' fill='%23fff'/%3E%3Cpath d='M32 8l18 7-18 7-18-7z' fill='%2316181d'/%3E%3C/svg%3E">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'sha256-DtZBNXvUerhHJnBV8uzwu7lKea9kF5o+dIngWKQfWEw=' 'sha256-XMDvGv8FaOnJtiVt8jZmr2xHY+USkw+vXo+hEogp940=' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co https://api.groq.com https://openrouter.ai; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'sha256-DtZBNXvUerhHJnBV8uzwu7lKea9kF5o+dIngWKQfWEw=' 'sha256-MwmgoIz3Ds0cC3OD6cOn8kh4i+nHMA5SLVyXZtU+gcg=' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co https://api.groq.com https://openrouter.ai; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <script>
   window.MathJax = { svg: { fontCache: 'none' }, startup: { typeset: false }, loader: { load: [] }, tex: { packages: { '[-]': ['require', 'autoload', 'html'] }, maxBuffer: 4096, maxMacros: 500 }, options: { enableMenu: false, enableAssistiveMml: false, enableEnrichment: false, enableExplorer: false, renderActions: { addMenu: [], checkLoading: [], assistiveMml: [] } } };
@@ -13,6 +13,7 @@
 <script src="vendor/tex-svg.js" async></script>
 <script src="vendor/mp4-muxer.js"></script>
 <script src="engine/character-art.js"></script>
+<script src="engine/character-art-2.js"></script>
 <script src="engine/g2p.js"></script>
 <script src="engine/plot.js"></script>
 <script src="engine/cutout.js"></script>
@@ -189,14 +190,27 @@ footer{max-width:1240px;margin:0 auto;padding:0 20px 28px;color:var(--muted);fon
     </div>
 
     <div class="panel">
-      <div class="step"><b>2</b><h2>Your character</h2></div>
-      <p class="hint">Upload a picture for each pose. The background is removed automatically, so only the character appears in the video. It bobs while talking, points when something new appears on the board, and switches to the expression each scene calls for. Empty slots fall back to the neutral pose.</p>
+      <div class="step"><b>2</b><h2>Your characters</h2></div>
+      <div class="seg" role="radiogroup" aria-label="Characters">
+        <label><input type="radio" name="cast" value="duo" checked><span>Two: a teacher and a student</span></label>
+        <label><input type="radio" name="cast" value="solo"><span>One: a teacher</span></label>
+      </div>
+      <p class="hint" id="castHint">The teacher explains. The student asks what you would ask, guesses wrong and sums up. Applies to new videos.</p>
+      <div class="row" id="namesRow">
+        <label class="field">Teacher's name<input id="nameT" maxlength="20" autocomplete="off" spellcheck="false"></label>
+        <label class="field">Student's name<input id="nameS" maxlength="20" autocomplete="off" spellcheck="false"></label>
+      </div>
+      <div class="seg" role="radiogroup" aria-label="Whose pictures" id="picTabs">
+        <label><input type="radio" name="picWho" value="t" checked><span>Teacher's pictures</span></label>
+        <label><input type="radio" name="picWho" value="s"><span>Student's pictures</span></label>
+      </div>
+      <p class="hint">Upload a picture for each pose. The background is removed automatically, so only the character appears in the video. Whoever is talking bobs and moves her mouth; the teacher points when something new appears on the board. Empty slots fall back to the neutral pose.</p>
       <div class="poses" id="poses"></div>
       <div class="row">
-        <label class="check"><input type="checkbox" id="flip"> Flip my character to face left</label>
-        <button class="btn small" id="resetChar" type="button">Use the built-in character</button>
+        <label class="check"><input type="checkbox" id="flip"> Flip the teacher to face left</label>
+        <button class="btn small" id="resetChar" type="button">Use the built-in pictures</button>
       </div>
-      <p class="hint">The built-in character is drawn by LisadiKaprio (<a href="https://opengameart.org/node/117723" target="_blank" rel="noopener noreferrer">“Kuudere” sprite</a>, CC BY 4.0), with mouths and small marks added. Videos made with her end with a one-line credit to the artist.</p>
+      <p class="hint" id="artHint"></p>
       <label class="check"><input type="checkbox" id="mouthAnim"> Switch to the mouth-open picture while talking</label>
       <div class="row">
         <label class="check"><input type="checkbox" id="autoCut" checked> Remove picture backgrounds automatically</label>
@@ -218,6 +232,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 20px 28px;color:var(--muted);fon
       </div>
       <div class="row" style="align-items:flex-end">
         <label class="field">Voice<select id="voiceSel"></select></label>
+        <label class="field" id="studentVoiceField">Student's voice<select id="studentVoiceSel"></select></label>
         <button class="btn" id="studioBtn" type="button">Voice studio</button>
       </div>
       <p class="hint" id="voiceHint"></p>
@@ -415,6 +430,8 @@ const POSES = ['idle', 'talk', 'point', 'happy', 'surprised', 'thinking', 'confu
 const POSE_LABEL = { idle: 'Neutral', talk: 'Mouth open', point: 'Pointing', happy: 'Happy', surprised: 'Surprised', thinking: 'Thinking', confused: 'Confused' };
 const SCENE_POSES = ['idle', 'point', 'happy', 'surprised', 'thinking', 'confused'];
 const SCENE_TYPES = ['hook', 'stakes', 'loop', 'concept', 'predict', 'example', 'recap', 'question'];
+const TURN_GAP = 0.22;          // seconds of quiet between two speakers' lines
+const STUDENT_INK = /^#[0-9a-f]{6}$/i.test((window.DSL_CHAR_ART2 || {}).ink || '') ? window.DSL_CHAR_ART2.ink : '#a3155c';   // the outline of the student's captions
 const THEMES = [
   { id: 'notebook', name: 'Notebook', lvl: 1, bg: ['#1b2030', '#11141d'], grid: 'rgba(255,255,255,.05)', margin: 'rgba(232,51,111,.35)', board: '#fbfaf5', boardInk: '#16181d' },
   { id: 'chalk', name: 'Chalk', lvl: 2, bg: ['#1f3b2f', '#132519'], grid: 'rgba(255,255,255,.04)', margin: 'rgba(255,210,63,.25)', board: '#24463a', boardInk: '#f4f1e6' },
@@ -427,6 +444,7 @@ const S = Object.assign({
   xp: 0, daily: { date: todayKey(), xp: 0 }, goal: 30,
   streak: { count: 0, best: 0, lastDay: null, freezes: 0 }, streakOn: false, hideGame: false,
   theme: 'notebook', voice: 'buttery', rate: 1.1, flip: false, rights: false,
+  style: 'duo', names: {}, studentVoice: 'af_bella',     // two characters (the teacher explains, the student asks) or one
   lectures: [], cards: []
 }, load('dsl.v1', {}));
 const canStore = (() => { try { localStorage.setItem('dsl.probe', '1'); localStorage.removeItem('dsl.probe'); return true; } catch (e) { return false; } })();
@@ -448,26 +466,47 @@ function speechUnits(s) {
 let userImgs = load('dsl.chars', {});
 const charImgs = {};
 
-/* ============ Built-in character (pictures by LisadiKaprio, CC BY 4.0) ============
-   A bookish anime girl from the "Kuudere Visual Novel Sprite" by LisadiKaprio (https://opengameart.org/node/117723,
-   licensed CC BY 4.0), edited: cropped to the waist up, an open mouth (talking) and a round mouth (surprised) painted
-   in, and small marks added next to her head for the other expressions. The pictures come from engine/character-art.js
-   as data, because a picture loaded from a file would stop the finished video from being read back when the page is
-   opened straight from the folder. Each pose is a canvas that is filled in as soon as its picture is decoded, a few
-   milliseconds after the page opens. She is drawn from the waist up and stands at the bottom edge of the video
-   (_bust); the pointer arrow starts just outside her hair, up and to the left (_tip), so it never crosses her; every pose shares one size and one reference box (_m), so
-   she never jumps or changes size between expressions. */
+/* ============ Built-in characters (pictures by sutemo) ============
+   Yuki, the teacher (long black hair, glasses), and Momo, the student (pink twin tails), are both made from one layered
+   sprite, "Female Character Sprite for Visual Novel" by sutemo (https://sutemo.itch.io/female-character, free for
+   personal and commercial projects), so they always look like they belong together: the artist's own faces for every
+   expression, with small marks added next to the head. The pictures come from engine/character-art.js (Yuki) and
+   engine/character-art-2.js (Momo) as data, because a picture loaded from a file would stop the finished video from
+   being read back when the page is opened straight from the folder. Each pose is a canvas that is filled in as soon as
+   its picture is decoded, a few milliseconds after the page opens. They are drawn from the chest up and stand at the
+   bottom edge of the video (_bust); the pointer arrow starts just outside the teacher's hair (_tip), so it never
+   crosses her; every pose shares one size and one reference box (_m), so nobody jumps or changes size between
+   expressions; the face box (_head) makes both faces the same size. */
 const CHAR_ART = window.DSL_CHAR_ART || null;
+const CHAR_ART2 = window.DSL_CHAR_ART2 || null;      // the student, who asks what the viewer would ask (engine/character-art-2.js)
+/* The two characters' names: the viewer's own (Settings), else the built-in pictures' names. The writers put them in
+   the script ("Yuki, what is…"), so a lecture keeps the names it was written with. */
+const cleanName = v => String(v || '').replace(/[^\p{L}\p{N} '’-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 20);
+function castNow() {
+  const n = S.names || {};
+  return { t: cleanName(n.t) || (CHAR_ART && CHAR_ART.name) || 'Yuki', s: cleanName(n.s) || (CHAR_ART2 && CHAR_ART2.name) || 'Momo' };
+}
+const duoOn = () => S.style !== 'solo';
+/* a lecture written as a conversation: its scenes say who says each line ({ who: 't' | 's', text }) */
+const isDuo = lec => !!(lec && lec.scenes && lec.scenes.some(s => Array.isArray(s.lines) && s.lines.some(l => l.who === 's')));
+const castOf = lec => (lec && lec.cast && lec.cast.t && lec.cast.s) ? lec.cast : castNow();
+/* a scene as a script to read: "Yuki: …" and "Momo: …" for a conversation, the narration for one character */
+function scriptLines(s, lec) {
+  if (!Array.isArray(s.lines) || !s.lines.length || !isDuo(lec)) return [s.narration];
+  const c = castOf(lec);
+  return s.lines.map(l => (l.who === 's' ? c.s : c.t) + ': ' + l.text);
+}
 let mascotLeft = 0;
-function drawMascot(pose) {
-  const c = document.createElement('canvas'); c._bust = true;
-  if (!CHAR_ART || !CHAR_ART.poses) { c.width = 1; c.height = 1; return c; }
-  c.width = CHAR_ART.w; c.height = CHAR_ART.h;
-  c._m = Object.assign({}, CHAR_ART.m); c._tip = CHAR_ART.tip.slice();
+function drawMascot(pose, art = CHAR_ART) {
+  const c = document.createElement('canvas'); c._bust = !art || art.bust !== false;
+  if (!art || !art.poses) { c.width = 1; c.height = 1; return c; }
+  c.width = art.w; c.height = art.h;
+  c._m = Object.assign({}, art.m); c._tip = Array.isArray(art.tip) ? art.tip.slice() : null;
+  c._head = art.head ? Object.assign({}, art.head) : null;       // the face, so two characters' heads are drawn the same size
   const im = new Image(); mascotLeft++;
   im.onload = () => { c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); if (--mascotLeft === 0) mascotDrawn(); };
   im.onerror = () => { if (--mascotLeft === 0) mascotDrawn(); };
-  im.src = CHAR_ART.poses[pose] || CHAR_ART.poses.idle;
+  im.src = art.poses[pose] || art.poses.idle;
   return c;
 }
 /* the empty pose slots in the options show the built-in character, so they are drawn again once her pictures are in */
@@ -482,6 +521,10 @@ function mascotThumb(m) {
   return c;
 }
 const mascot = {}; POSES.forEach(p => mascot[p] = drawMascot(p));
+const mascot2 = {}; POSES.forEach(p => mascot2[p] = drawMascot(p, CHAR_ART2));
+/* the student's own pictures, when the viewer uploaded some (kept apart from the teacher's) */
+let userImgs2 = load('dsl.chars2', {});
+const charImgs2 = {};
 
 function refreshCharImgs() {
   const useUser = !!userImgs.idle;
@@ -490,28 +533,43 @@ function refreshCharImgs() {
     if (useUser && userImgs[p]) { const im = new Image(); im.onload = () => measureChar(im); im.src = userImgs[p]; charImgs[p] = im; }
   });
   if (!useUser) POSES.forEach(p => charImgs[p] = mascot[p]);
-  const mo = $('#mouthAnim'); if (mo) { mo.checked = S.mouthAnim !== false; mo.closest('label').hidden = useUser && !userImgs.talk; }
+  const use2 = !!userImgs2.idle;
+  POSES.forEach(p => {
+    charImgs2[p] = null;
+    if (use2 && userImgs2[p]) { const im = new Image(); im.onload = () => measureChar(im); im.src = userImgs2[p]; charImgs2[p] = im; }
+  });
+  if (!use2) POSES.forEach(p => charImgs2[p] = mascot2[p]);
+  const tTalks = !useUser || !!userImgs.talk, sTalks = duoOn() && (!use2 || !!userImgs2.talk);      // a "mouth open" picture to switch to
+  const mo = $('#mouthAnim'); if (mo) { mo.checked = S.mouthAnim !== false; mo.closest('label').hidden = !tTalks && !sTalks; }
 }
-const hasPose = p => !!charImgs[p] && (charImgs[p].complete !== false) && (charImgs[p].width || charImgs[p].naturalWidth);
+const imgReady = im => !!im && (im.complete !== false) && (im.width || im.naturalWidth) > 1;
+const hasPose = p => imgReady(charImgs[p]);
 function poseImg(p) { return hasPose(p) ? charImgs[p] : charImgs.idle; }
+const hasPose2 = p => imgReady(charImgs2[p]);
+function poseImg2(p) { return hasPose2(p) ? charImgs2[p] : charImgs2.idle; }
 
 /* ============ Character upload UI ============ */
+/* the pose slots show one character at a time: the teacher's pictures ("t") or the student's ("s") */
+let picWho = 't';
+const picsOf = who => who === 's' ? userImgs2 : userImgs;
+const mascotOf = who => who === 's' ? mascot2 : mascot;
 function renderPoseSlots() {
   const box = $('#poses'); box.textContent = '';
+  const who = picWho, imgs = picsOf(who), masc = mascotOf(who);
   POSES.forEach(p => {
-    const d = document.createElement('div'); d.className = 'pose' + (userImgs[p] ? ' filled' : '');
-    const prev = userImgs[p] ? Object.assign(new Image(), { src: userImgs[p], alt: POSE_LABEL[p] + ' pose' }) : mascotThumb(mascot[p]);
+    const d = document.createElement('div'); d.className = 'pose' + (imgs[p] ? ' filled' : '');
+    const prev = imgs[p] ? Object.assign(new Image(), { src: imgs[p], alt: POSE_LABEL[p] + ' pose' }) : mascotThumb(masc[p]);
     const tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = POSE_LABEL[p] + (p === 'idle' ? ' (needed)' : '');
-    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/png,image/webp,image/jpeg,image/gif'; inp.id = 'pose-' + p;
-    inp.addEventListener('change', () => inp.files[0] && addPoseImage(p, inp.files[0]));
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/png,image/webp,image/jpeg,image/gif'; inp.id = 'pose-' + who + '-' + p;
+    inp.addEventListener('change', () => inp.files[0] && addPoseImage(p, inp.files[0], who));
     const acts = document.createElement('div'); acts.className = 'acts';
-    const up = document.createElement('label'); up.htmlFor = inp.id; up.className = 'btn small'; up.textContent = userImgs[p] ? 'Replace' : 'Upload';
+    const up = document.createElement('label'); up.htmlFor = inp.id; up.className = 'btn small'; up.textContent = imgs[p] ? 'Replace' : 'Upload';
     acts.append(up);
-    if (userImgs[p]) { const x = document.createElement('button'); x.type = 'button'; x.className = 'linkish'; x.textContent = 'Remove'; x.onclick = () => { delete userImgs[p]; saveChars(); }; acts.append(x); }
+    if (imgs[p]) { const x = document.createElement('button'); x.type = 'button'; x.className = 'linkish'; x.textContent = 'Remove'; x.onclick = () => { delete picsOf(who)[p]; saveChars(); }; acts.append(x); }
     d.append(prev, tag, acts, inp);
     d.addEventListener('dragover', e => { e.preventDefault(); d.style.borderColor = 'var(--hot)'; });
     d.addEventListener('dragleave', () => d.style.borderColor = '');
-    d.addEventListener('drop', e => { e.preventDefault(); d.style.borderColor = ''; const f = e.dataTransfer.files[0]; if (f) addPoseImage(p, f); });
+    d.addEventListener('drop', e => { e.preventDefault(); d.style.borderColor = ''; const f = e.dataTransfer.files[0]; if (f) addPoseImage(p, f, who); });
     box.append(d);
   });
 }
@@ -525,7 +583,7 @@ async function cutCanvas(c) {
   if (r.how === 'plain' || r.how === 'model') cg.putImageData(data, 0, 0);
   return r;
 }
-async function addPoseImage(p, file) {
+async function addPoseImage(p, file, who = picWho) {
   if (!file.type.startsWith('image/')) return setStatus('#genStatus', 'Pick an image file (PNG works best).', true);
   if (file.size > 40 * 1024 * 1024) return setStatus('#genStatus', 'That picture is over 40 MB. Use a smaller one.', true);
   try {
@@ -542,7 +600,7 @@ async function addPoseImage(p, file) {
         note = r.how === 'plain' ? 'Background removed.' : r.how === 'model' ? 'Background removed. A busy background can leave rough edges: a picture on a plain background works best.' : r.how === 'none' ? 'The background couldn\'t be told apart from the character, so the picture is used as it is.' : '';
       } catch (e) { note = 'The background couldn\'t be removed here, so the picture is used as it is.'; }
     }
-    userImgs[p] = c.toDataURL('image/png');
+    picsOf(who)[p] = c.toDataURL('image/png');
     saveChars();
     setStatus('#genStatus', note);
   } catch (e) { setStatus('#genStatus', e.message, true); }
@@ -550,12 +608,12 @@ async function addPoseImage(p, file) {
 async function recutAll() {
   const btn = $('#recut'); btn.disabled = true; let n = 0;
   try {
-    for (const p of POSES) {
-      if (!userImgs[p]) continue;
+    for (const imgs of [userImgs, userImgs2]) for (const p of POSES) {
+      if (!imgs[p]) continue;
       setStatus('#genStatus', 'Removing the background: ' + POSE_LABEL[p] + '…');
-      const im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('A stored picture could not be read.')); i.src = userImgs[p]; });
+      const im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('A stored picture could not be read.')); i.src = imgs[p]; });
       const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext('2d', { willReadFrequently: true }).drawImage(im, 0, 0);
-      const r = await cutCanvas(c); if (r.how === 'plain' || r.how === 'model') { userImgs[p] = c.toDataURL('image/png'); n++; }
+      const r = await cutCanvas(c); if (r.how === 'plain' || r.how === 'model') { imgs[p] = c.toDataURL('image/png'); n++; }
     }
     saveChars(); setStatus('#genStatus', n ? 'Backgrounds removed from ' + n + ' picture' + (n === 1 ? '' : 's') + '.' : 'Your pictures already have no background.');
   } catch (e) { setStatus('#genStatus', e.message, true); }
@@ -571,9 +629,9 @@ function measureChar(im) {
   } catch (e) { /* keep the whole picture */ }
 }
 function saveChars() {
-  if (!store('dsl.chars', userImgs)) setStatus('#genStatus', 'These images are too big to remember after you close the page. Try smaller PNGs.', true);
+  if (!store('dsl.chars', userImgs) || !store('dsl.chars2', userImgs2)) setStatus('#genStatus', 'These images are too big to remember after you close the page. Try smaller PNGs.', true);
   renderPoseSlots(); refreshCharImgs();
-  const rc = $('#recut'); if (rc) rc.hidden = !Object.keys(userImgs).length;
+  const rc = $('#recut'); if (rc) rc.hidden = !Object.keys(userImgs).length && !Object.keys(userImgs2).length;
 }
 
 /* ============ Formula rendering (MathJax -> SVG image) ============ */
@@ -604,7 +662,7 @@ function mathImage(tex, color) {
 }
 
 /* ============ Demo lecture (hand-written example) ============ */
-const DEMO = {
+const DEMO_SOLO = {
   id: 'demo', title: 'Why a² + b² = c²', language: 'en',
   scenes: [
     { type: 'hook', pose: 'surprised', narration: 'You can measure a diagonal without ever touching it.', screen: { big: 'Measure without a ruler?' } },
@@ -624,6 +682,28 @@ const DEMO = {
   ],
   deeper: { label: 'Finding a short side (c is known)', focus: 'Rearranging the Pythagorean theorem to find a missing leg, a = √(c² − b²), with one worked example.' }
 };
+/* The example as a conversation (the default): the student asks, guesses the classic wrong answer and sums up; the
+   board, quiz and follow-up are the same. {T} and {S} are the characters' names. */
+const DEMO_LINES = [
+  [['s', '{T}, how do you measure a diagonal without a ruler?'], ['t', 'You don\'t need one. Two short sides tell you the long one.'], ['s', 'Wait, seriously?']],
+  [['s', 'Okay, but why should I care?'], ['t', 'It shows up in every geometry test, and in every video game engine.']],
+  [['t', 'By the end, you will find a missing side in five seconds flat.'], ['s', 'Five seconds? Deal.']],
+  [['t', 'It only works on a right triangle, one with a ninety degree corner.'], ['s', 'And the long slanted side?'], ['t', 'That is the hypotenuse. It sits across from the right angle.']],
+  [['s', 'So how do I find it?'], ['t', 'Square the two short sides, add them up, and you get the square of the long side.'], ['s', 'A squared plus b squared equals c squared. Got it.']],
+  [['t', 'Quick, {S}: a is three, b is four. What is c?'], ['s', 'Easy! Three plus four, so seven.'], ['t', 'Pause and guess: is {S} right?']],
+  [['t', 'Not quite. Square first: nine plus sixteen is twenty five, and its square root is five.'], ['s', 'Oh! Five, not seven.']],
+  [['s', 'Let me sum it up. Right triangle. Square the short sides, add, then take the square root.'], ['t', 'Perfect summary.']],
+  [['t', 'Last one for you: which side is always the hypotenuse? Answer in the quiz.'], ['s', 'Don\'t look at me, I said seven!']]
+];
+function demoLecture() {
+  if (!duoOn()) return DEMO_SOLO;
+  const c = castNow(), fill = t => t.replace(/\{T\}/g, c.t).replace(/\{S\}/g, c.s);
+  const lec = JSON.parse(JSON.stringify(DEMO_SOLO));
+  lec.scenes.forEach((sc, i) => { sc.lines = DEMO_LINES[i].map(([who, t]) => ({ who, text: fill(t) })); sc.narration = sc.lines.map(l => l.text).join(' '); });
+  lec.cast = c;
+  return lec;
+}
+let DEMO = demoLecture();
 const SAMPLE_TEXT = 'Example passage (replace with your own):\n\nPhotosynthesis is the process by which green plants use light energy to make glucose from carbon dioxide and water. It takes place mainly in the chloroplasts of leaf cells, where the green pigment chlorophyll absorbs light, mostly red and blue wavelengths. The overall equation is 6CO2 + 6H2O → C6H12O6 + 6O2. The light-dependent reactions happen in the thylakoid membranes and produce ATP and NADPH, releasing oxygen as a by-product. The Calvin cycle, in the stroma, uses that ATP and NADPH to fix carbon dioxide into sugar. The rate of photosynthesis is limited by light intensity, carbon dioxide concentration and temperature.';
 
 /* ============ Player ============ */
@@ -636,7 +716,8 @@ const P = {
 };
 function estDur(s, rate) {
   const u = speechUnits(s.narration); const n = u.list.length * u.perWord;
-  return Math.max(2.2, n / (2.55 * (rate || (activeVoice().kind === 'recording' ? 1 : +activeVoice().rate) || 1))) + (s.type === 'predict' ? 1.5 : 0.35);
+  const turns = Array.isArray(s.lines) ? Math.max(0, s.lines.length - 1) * (TURN_GAP + 0.25) : 0;      // a breath between speakers
+  return Math.max(2.2, n / (2.55 * (rate || (activeVoice().kind === 'recording' ? 1 : +activeVoice().rate) || 1))) + turns + (s.type === 'predict' ? 1.5 : 0.35);
 }
 function loadLecture(lec) {
   if (P.exporting) { setStatus('#playStatus', 'Finish or stop the export first, then open "' + lec.title + '" from the library.'); return; }
@@ -680,12 +761,20 @@ async function playFrom(i) {
   stopPlayback(true);
   const run = ++speechRun;
   const prof = activeVoice();
-  P.durs = P.lec.scenes.map(s => estDur(s)); P.wordsBy = null; P.sceneT = null;
+  P.durs = P.lec.scenes.map(s => estDur(s)); P.wordsBy = null; P.turnsBy = null; P.sceneT = null; P.lineNow = null;
   if (isAI(prof)) return playAI(i, run);
   if (prof.kind === 'recording') { await playRecording(i, { run }); return; }
   P.credit = { kind: prof.kind };
   if ('speechSynthesis' in window) return playWebSpeech(i);
   playTimed(i);
+}
+/* the device voice for the student: another voice in the same language if the device has one, a higher pitch if not */
+function studentDeviceVoice(u) {
+  const vs = speechSynthesis.getVoices(), lang = String(u.lang || P.lec.language || 'en').slice(0, 2).toLowerCase();
+  const teacher = (u.voice && u.voice.voiceURI) || (vs.find(x => x.default) || {}).voiceURI;
+  const other = vs.find(x => x.lang && x.lang.slice(0, 2).toLowerCase() === lang && x.voiceURI !== teacher);
+  if (other) { u.voice = other; u.lang = other.lang; u.pitch = clamp((u.pitch || 1) * 1.08, 0.5, 2); }
+  else u.pitch = clamp((u.pitch || 1) * 1.35, 0.5, 2);
 }
 function playWebSpeech(i) {
   P.mode = 'speech'; const run = ++speechRun;
@@ -693,13 +782,25 @@ function playWebSpeech(i) {
     if (run !== speechRun) return;
     if (k >= P.lec.scenes.length) return finish();
     setScene(k);
-    const u = new SpeechSynthesisUtterance(P.lec.scenes[k].narration);
-    const pv = activeVoice(); if (pv.kind === 'browser') applyBrowserVoice(u, pv); else { u.rate = +pv.rate || 1; if (P.lec.language) u.lang = P.lec.language; }
-    const wc = words(P.lec.scenes[k].narration).length;
-    u.onboundary = ev => { if (ev.name === 'word' && run === speechRun) { const done = P.lec.scenes[k].narration.slice(0, ev.charIndex); const wi = words(done).length; P.sceneStart = performance.now() - (wi / Math.max(1, wc)) * P.durs[k] * 1000; } };
-    u.onend = () => setTimeout(() => say(k + 1), P.lec.scenes[k].type === 'predict' ? 1500 : 150);
-    u.onerror = () => { if (run === speechRun) playTimed(k); };
-    speechSynthesis.speak(u);
+    const s = P.lec.scenes[k], wc = words(s.narration).length;
+    // a conversation is spoken line by line, the student in another voice; P.lineNow says who is talking
+    const lines = Array.isArray(s.lines) && s.lines.length ? s.lines : [{ who: 't', text: s.narration }];
+    let before = 0;
+    const line = j => {
+      if (run !== speechRun) return;
+      if (j >= lines.length) { P.lineNow = null; setTimeout(() => say(k + 1), s.type === 'predict' ? 1500 : 150); return; }
+      const L = lines[j], wb = before; before += words(L.text).length;
+      const u = new SpeechSynthesisUtterance(L.text);
+      const pv = activeVoice(); if (pv.kind === 'browser') applyBrowserVoice(u, pv); else { u.rate = +pv.rate || 1; if (P.lec.language) u.lang = P.lec.language; }
+      if (L.who === 's') studentDeviceVoice(u);
+      const at = wi => { P.sceneStart = performance.now() - ((wb + wi) / Math.max(1, wc)) * P.durs[k] * 1000; };
+      u.onstart = () => { if (run === speechRun) { P.lineNow = j; at(0); } };
+      u.onboundary = ev => { if (ev.name === 'word' && run === speechRun) at(words(L.text.slice(0, ev.charIndex)).length); };
+      u.onend = () => { if (run === speechRun) setTimeout(() => line(j + 1), j + 1 < lines.length ? TURN_GAP * 1000 : 0); };
+      u.onerror = () => { if (run === speechRun) playTimed(k); };
+      speechSynthesis.speak(u);
+    };
+    line(0);
   };
   setStatus('#playStatus', activeVoice().kind === 'browser' ? 'Playing with ' + activeVoice().name + '.' : 'Playing with your device voice.');
   say(i);
@@ -963,27 +1064,37 @@ function alignStarts(ws, tim) {
 }
 const capCache = new Map();
 function captionPlan(s, tim) {
-  const key = s.narration + '\u0001' + (tim ? tim.length + ':' + tim[tim.length - 1].e : '');
+  const duo = Array.isArray(s.lines) && s.lines.length > 1;
+  const key = s.narration + '\u0001' + (tim ? tim.length + ':' + tim[tim.length - 1].e : '') + (duo ? '\u0001' + s.lines.map(l => l.who + l.text.length).join(',') : '');
   let c = capCache.get(key); if (c) return c;
   const u = speechUnits(s.narration), ws = u.list;
+  // a conversation: which line (and so which speaker) each shown word belongs to; a caption never mixes two speakers
+  let lineOf = null, whoOf = null;
+  if (duo) {
+    lineOf = new Int32Array(ws.length); whoOf = new Array(ws.length).fill('t'); let i = 0;
+    s.lines.forEach((l, j) => { const n = u.sep ? words(l.text).length : l.text.replace(/\s+/g, '').length; for (let k = 0; k < n && i < ws.length; k++, i++) { lineOf[i] = j; whoOf[i] = l.who; } });
+    for (; i < ws.length; i++) { lineOf[i] = s.lines.length - 1; whoOf[i] = s.lines[s.lines.length - 1].who; }
+  }
+  const lineEnd = i => duo && i + 1 < ws.length && lineOf[i + 1] !== lineOf[i];
+  const sameLine = (a, b) => !duo || lineOf[a] === lineOf[b];
   const chunks = [];
   if (u.sep) {
     // phrases end at punctuation; a long phrase is cut into near-equal chunks of at most u.chunk words, so a caption
     // never runs into the next sentence ("2. Then integrate…") or leaves one word on its own ("point.")
     const phrases = []; let ph = [];
-    ws.forEach((w, i) => { ph.push(i); if (/[.,;:!?…]["”')]*$/.test(w)) { phrases.push(ph); ph = []; } });
+    ws.forEach((w, i) => { ph.push(i); if (/[.,;:!?…]["”')]*$/.test(w) || lineEnd(i)) { phrases.push(ph); ph = []; } });
     if (ph.length) phrases.push(ph);
     phrases.forEach((p0, k) => {
-      if (p0.length === 1 && k + 1 < phrases.length) { phrases[k + 1] = p0.concat(phrases[k + 1]); return; }     // "So:" goes with what follows
-      if (p0.length === 1 && chunks.length && chunks[chunks.length - 1].length < u.chunk) { chunks[chunks.length - 1].push(p0[0]); return; }   // a last "right?" joins the one before
+      if (p0.length === 1 && k + 1 < phrases.length && sameLine(p0[0], phrases[k + 1][0])) { phrases[k + 1] = p0.concat(phrases[k + 1]); return; }     // "So:" goes with what follows
+      if (p0.length === 1 && chunks.length && chunks[chunks.length - 1].length < u.chunk && sameLine(p0[0], chunks[chunks.length - 1][0])) { chunks[chunks.length - 1].push(p0[0]); return; }   // a last "right?" joins the one before
       const n = Math.ceil(p0.length / u.chunk), size = p0.length / n;
       for (let j = 0; j < n; j++) chunks.push(p0.slice(Math.round(j * size), Math.round((j + 1) * size)));
     });
-  } else { let cur = []; ws.forEach((w, i) => { cur.push(i); if (cur.length >= u.chunk) { chunks.push(cur); cur = []; } }); if (cur.length) chunks.push(cur); }
+  } else { let cur = []; ws.forEach((w, i) => { cur.push(i); if (cur.length >= u.chunk || lineEnd(i)) { chunks.push(cur); cur = []; } }); if (cur.length) chunks.push(cur); }
   const chunkOf = new Int32Array(ws.length); chunks.forEach((ch, ci) => ch.forEach(i => { chunkOf[i] = ci; }));
   let starts = tim && tim.length && u.sep ? alignStarts(ws, tim) : null; const timed = !!starts;
-  if (!starts) { const wt = ws.map(w => 0.6 + w.replace(/[^\p{L}\p{N}]/gu, '').length * 0.1 + (/[.,;:!?…]$/.test(w) ? 0.35 : 0)); const tot = wt.reduce((a, b) => a + b, 0) || 1; let acc = 0; starts = wt.map(x => { const v = acc / tot; acc += x; return v; }); }
-  c = { ws, sep: u.sep, chunks, chunkOf, starts, timed, end: timed ? tim[tim.length - 1].e : 1 };
+  if (!starts) { const wt = ws.map((w, i) => 0.6 + w.replace(/[^\p{L}\p{N}]/gu, '').length * 0.1 + (/[.,;:!?…]$/.test(w) ? 0.35 : 0) + (lineEnd(i) ? 0.5 : 0)); const tot = wt.reduce((a, b) => a + b, 0) || 1; let acc = 0; starts = wt.map(x => { const v = acc / tot; acc += x; return v; }); }
+  c = { ws, sep: u.sep, chunks, chunkOf, starts, timed, end: timed ? tim[tim.length - 1].e : 1, lineOf, whoOf };
   capCache.set(key, c); if (capCache.size > 60) capCache.delete(capCache.keys().next().value);
   return c;
 }
@@ -1001,6 +1112,7 @@ function drawCaption(now, s, p) {
   const idxs = plan.chunks[plan.chunkOf[wi]] || [], c0 = idxs[0] || 0;
   const chunk = idxs.map(i => ws[i]);
   const u = { sep: plan.sep };
+  const outline = plan.whoOf && plan.whoOf[c0] === 's' ? STUDENT_INK : '#000';     // the student's words have her colour round them
   g.font = '800 64px ' + F.d; g.textBaseline = 'alphabetic';
   const sp = u.sep ? g.measureText(' ').width : 0;
   // wrap into max 2 lines
@@ -1011,76 +1123,173 @@ function drawCaption(now, s, p) {
     const tot = L.reduce((a, t) => a + t.tw, 0) + sp * (L.length - 1);
     let x = W / 2 - tot / 2; const y = y0 + li * 76;
     L.forEach(t => {
-      g.lineWidth = 14; g.strokeStyle = '#000'; g.lineJoin = 'round'; g.strokeText(t.w, x, y);
+      g.lineWidth = 14; g.strokeStyle = outline; g.lineJoin = 'round'; g.strokeText(t.w, x, y);
       g.fillStyle = (c0 + t.k === wi) ? '#ffd23f' : '#fff'; g.fillText(t.w, x, y);
       x += t.tw + sp;
     });
   });
 }
 /* Pose timing: an expression holds for at least 0.9 s; the mouth opens and closes at a speaking rhythm
-   (never more than about 4 changes a second, with hysteresis on the voice level); only expression changes "pop". */
-const PS = { expr: 'idle', exprAt: -1e9, mouth: false, mouthAt: -1e9, hold: 180, pointAt: -1e9 };
-function resetPoseTimers() { PS.exprAt = -1e9; PS.mouthAt = -1e9; PS.pointAt = -1e9; PS.mouth = false; }
+   (never more than about 4 changes a second, with hysteresis on the voice level); only expression changes "pop".
+   Each character keeps her own timers: PS for the teacher (or the one character), PS2 for the student. */
+const PS = { expr: 'idle', exprAt: -1e9, mouth: false, mouthAt: -1e9, hold: 180, pointAt: -1e9, line: -1, scene: -1, lineAt: -1e9 };
+const PS2 = { expr: 'idle', exprAt: -1e9, mouth: false, mouthAt: -1e9, hold: 180, line: -1, scene: -1, lineAt: -1e9 };
+function resetPoseTimers() {
+  [PS, PS2].forEach(st => { st.exprAt = -1e9; st.mouthAt = -1e9; st.mouth = false; st.line = -1; st.scene = -1; st.lineAt = -1e9; });
+  PS.pointAt = -1e9;
+}
 function wantExpression(now, s, speaking) {
   if (P.react && now < P.react.until) return P.react.pose;
   if (speaking && now < P.pointUntil && hasPose('point')) return 'point';
   const base = SCENE_POSES.includes(s.pose) ? s.pose : 'idle';
   return hasPose(base) ? base : 'idle';
 }
-function currentPose(now, s, speaking) {
-  if (now < PS.exprAt || now < PS.mouthAt) resetPoseTimers(); // the clock restarted (e.g. an export)
-  const want = wantExpression(now, s, speaking);
-  const reacting = P.react && now < P.react.until;
-  if (want !== PS.expr && (reacting || now - PS.exprAt >= 900)) { PS.expr = want; PS.exprAt = now; }
-  const canTalk = PS.expr === 'idle' && speaking && hasPose('talk') && S.mouthAnim !== false;
-  if (!canTalk) PS.mouth = false;
-  else if (now - PS.mouthAt >= PS.hold) {
-    const open = P.mode === 'audio' ? (PS.mouth ? P.level > 0.035 : P.level > 0.09) : !PS.mouth;
-    if (open !== PS.mouth) { PS.mouth = open; PS.mouthAt = now; PS.hold = open ? 150 + Math.random() * 100 : 130 + Math.random() * 120; }
+function stepPose(st, now, want, speaking, reacting, has) {
+  if (now < st.exprAt || now < st.mouthAt) resetPoseTimers(); // the clock restarted (e.g. an export)
+  if (want !== st.expr && (reacting || now - st.exprAt >= 900)) { st.expr = want; st.exprAt = now; }
+  const canTalk = st.expr === 'idle' && speaking && has('talk') && S.mouthAnim !== false;
+  if (!canTalk) st.mouth = false;
+  else if (now - st.mouthAt >= st.hold) {
+    const open = P.mode === 'audio' ? (st.mouth ? P.level > 0.035 : P.level > 0.09) : !st.mouth;
+    if (open !== st.mouth) { st.mouth = open; st.mouthAt = now; st.hold = open ? 150 + Math.random() * 100 : 130 + Math.random() * 120; }
   }
-  return PS.mouth ? 'talk' : PS.expr;
+  return st.mouth ? 'talk' : st.expr;
+}
+function currentPose(now, s, speaking) {
+  return stepPose(PS, now, wantExpression(now, s, speaking), speaking, !!(P.react && now < P.react.until), hasPose);
+}
+/* the teacher in a conversation: listening, she shows the scene's mood (surprised at the hook's question, say); talking,
+   she starts a line with a knowing look or a smile when the scene has one, then her mouth moves, so it is always clear
+   who is speaking */
+function teacherPose(now, s, turn, speaking) {
+  const mine = speaking && turn.who === 't' && turn.on;
+  let want;
+  if (P.react && now < P.react.until) want = P.react.pose;
+  else if (mine && now < P.pointUntil && hasPose('point')) want = 'point';
+  else {
+    const base = SCENE_POSES.includes(s.pose) && hasPose(s.pose) ? s.pose : 'idle';
+    if (!mine) want = base === 'point' ? 'idle' : base;
+    else {
+      if (PS.line !== turn.j || PS.scene !== P.idx) { PS.line = turn.j; PS.scene = P.idx; PS.lineAt = now; }
+      // a knowing look or a smile to start her line; surprise, puzzlement and pondering are for listening
+      want = (base === 'point' || base === 'happy') && now - PS.lineAt < 1100 ? base : 'idle';
+    }
+  }
+  return stepPose(PS, now, want, mine, !!(P.react && now < P.react.until), hasPose);
+}
+/* the student's face as she starts a line: "Wait, what?" surprised, "Got it!" happy, a question thinking; then she talks.
+   Listening, she thinks along in the "pause and guess" scene. */
+function studentMood(text) {
+  const t = String(text || '').trim();
+  if (/^(?:oh|wow|whoa|wait|huh|no way|oj|vänta|va|wow)\b/i.test(t)) return 'surprised';
+  if (/^(?:hmm+|mm+|uh+|um+)\b/i.test(t)) return 'thinking';
+  if (/\b(?:got it|makes sense|exactly|easy|deal|i see|cool|nice|fattar|logiskt|kör|lätt|precis|japp)\b/i.test(t)) return 'happy';
+  if (/\?\s*$/.test(t)) return /\b(?:mean|wait|why|confus|förstår inte|varför|betyder)\b/i.test(t) ? 'confused' : 'thinking';
+  return 'idle';
+}
+function studentPose(now, s, turn, speaking) {
+  let want = 'idle', react = false;
+  const mine = turn.who === 's' && turn.on;
+  if (mine) {
+    if (PS2.line !== turn.j || PS2.scene !== P.idx) { PS2.line = turn.j; PS2.scene = P.idx; PS2.lineAt = now; react = true; }
+    const mood = studentMood(s.lines[turn.j] && s.lines[turn.j].text);
+    if (now - PS2.lineAt < 650 && hasPose2(mood)) want = mood;
+  } else if (s.type === 'predict' && hasPose2('thinking')) want = 'thinking';
+  return stepPose(PS2, now, want, speaking && mine, react, hasPose2);
+}
+/* who is talking now in a conversation scene, and which of its lines; on = a line is being said (not the pause between) */
+function turnNow(s, p) {
+  const L = s.lines;
+  if (P.mode === 'speech' && P.lineNow != null && L[P.lineNow]) return { who: L[P.lineNow].who, j: P.lineNow, on: true };
+  const tb = P.turnsBy && P.turnsBy[P.idx];
+  if (P.mode === 'audio' && Array.isArray(tb) && tb.length === L.length && P.sceneT != null) {
+    let j = 0; while (j + 1 < tb.length && P.sceneT >= tb[j + 1].s - 0.04) j++;
+    return { who: L[j].who, j, on: P.sceneT >= tb[j].s - 0.04 && P.sceneT <= tb[j].e + 0.06 };
+  }
+  const { plan, wi } = spokenIndex(s, p), j = plan.lineOf ? plan.lineOf[wi] : 0;
+  return { who: L[j] ? L[j].who : 't', j, on: true };
+}
+const duoScene = s => !!(s && Array.isArray(s.lines) && s.lines.length && isDuo(P.lec) && hasPose2('idle'));
+/* a character's picture and the box it is placed by: a sprite set drawn on one canvas size keeps one scale and position */
+function figure(im, idle) {
+  if (!im) return null;
+  const iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height; if (!iw || !ih) return null;
+  const own = im._m || { x: 0, y: 0, w: iw, h: ih, iw, ih };
+  const idleM = idle && idle._m;
+  return { im, iw, ih, own, ref: (idleM && idleM.iw === iw && idleM.ih === ih) ? idleM : own, head: im._head || (idle && idle._head) || null };
+}
+function drawFig(f, cx, base, sc, flip, bob, pop, squash, dim) {
+  if (!f.im._bust) { const dw = f.ref.w * sc; g.fillStyle = 'rgba(0,0,0,.28)'; g.beginPath(); g.ellipse(cx, base - 6, dw * 0.32 * (1 + bob / 400), 22, 0, 0, 7); g.fill(); }
+  g.save(); if (dim && 'filter' in g) g.filter = 'brightness(0.8) saturate(0.9)';
+  g.translate(cx, base + bob); g.scale(pop * flip / squash, pop * squash);
+  g.drawImage(f.im, -(f.ref.x + f.ref.w / 2) * sc, -(f.ref.y + f.ref.h) * sc, f.iw * sc, f.ih * sc); g.restore();
+}
+function motion(now, speaking, st) {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches && !P.exporting;
+  const t = now / 1000, loud = P.mode === 'audio' ? clamp(P.level * 7, 0.15, 1.3) : 1;
+  return {
+    bob: reduce ? 0 : speaking ? -Math.abs(Math.sin(t * Math.PI * 2.3)) * 34 * loud : Math.sin(t * 1.6 + (st === PS2 ? 1.7 : 0)) * 6,
+    pop: reduce ? 1 : 1 + 0.045 * (1 - ease((now - st.exprAt) / 220)),
+    squash: reduce ? 1 : speaking ? 1 + Math.sin(t * Math.PI * 4.6) * 0.012 : 1
+  };
+}
+/* the pointer arrow from the teacher toward the newest line on the board */
+function drawPointer(now, f, cx, base, bob, sc, flip) {
+  const tg = P.pointTarget, ref = f.ref, tip = f.im._tip, dw = ref.w * sc, dh = ref.h * sc;
+  const sx = tip ? cx + (tip[0] - (ref.x + ref.w / 2)) * sc * flip : cx - dw * 0.42 * flip, sy = tip ? base + bob - (ref.y + ref.h - tip[1]) * sc : base + bob - dh * 0.72;
+  const tx = Math.min(tg.x + tg.w + 30, W - 80), ty = tg.y + tg.h / 2;
+  const k = ease((now - P.poseChangedAt) / 250);
+  const ex = sx + (tx - sx) * k, ey = sy + (ty - sy) * k;
+  g.strokeStyle = '#e8336f'; g.lineWidth = 12; g.setLineDash([24, 18]); g.lineCap = 'round';
+  g.beginPath(); g.moveTo(sx, sy); g.quadraticCurveTo((sx + ex) / 2 - 60, Math.min(sy, ey) - 40, ex, ey); g.stroke(); g.setLineDash([]);
+  const ang = Math.atan2(ey - (Math.min(sy, ey) - 40), ex - ((sx + ex) / 2 - 60));
+  g.fillStyle = '#e8336f'; g.beginPath(); g.moveTo(ex, ey); g.lineTo(ex - 40 * Math.cos(ang - 0.45), ey - 40 * Math.sin(ang - 0.45)); g.lineTo(ex - 40 * Math.cos(ang + 0.45), ey - 40 * Math.sin(ang + 0.45)); g.closePath(); g.fill();
+}
+function drawReaction(now, cx, top) {
+  if (!(P.react && now < P.react.until && P.react.text)) return;
+  g.font = '800 54px ' + F.d; const tw = g.measureText(P.react.text).width;
+  const bx2 = clamp(cx - tw / 2 - 30, 30, W - tw - 90), by2 = top - 40;
+  g.fillStyle = '#fff'; rr(bx2, by2, tw + 60, 90, 45); g.fill();
+  g.fillStyle = '#16181d'; g.fillText(P.react.text, bx2 + 30, by2 + 62);
 }
 function drawCharacter(now, s) {
   const speaking = ['tts', 'speech', 'timed', 'audio'].includes(P.mode) && !P.waiting;
+  if (duoScene(s)) return drawDuo(now, s, speaking);
+  P.speaker = 't';
   const pose = currentPose(now, s, speaking);
   P.pose = pose; P.poseChangedAt = PS.exprAt;
-  const im = poseImg(pose); if (!im) return;
-  const iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height; if (!iw || !ih) return;
+  const im = poseImg(pose);
+  const f = figure(im, charImgs.idle); if (!f) return;
   const BW = 620, BH = 700, bx = W - BW - 30, by = H - BH - 20;
-  const own = im._m || { x: 0, y: 0, w: iw, h: ih, iw, ih };
-  const idleM = charImgs.idle && charImgs.idle._m;
-  const ref = (idleM && idleM.iw === iw && idleM.ih === ih) ? idleM : own;       // a sprite set drawn on one canvas size keeps one scale and position
-  const sc = Math.min(BW / ref.w, BH / ref.h, BW * 1.15 / own.w, BH * 1.1 / own.h);
-  const dw = ref.w * sc, dh = ref.h * sc;
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches && !P.exporting;
-  const t = now / 1000;
-  const loud = P.mode === 'audio' ? clamp(P.level * 7, 0.15, 1.3) : 1;
-  const bob = reduce ? 0 : speaking ? -Math.abs(Math.sin(t * Math.PI * 2.3)) * 34 * loud : Math.sin(t * 1.6) * 6;
-  const pop = reduce ? 1 : 1 + 0.045 * (1 - ease((now - PS.exprAt) / 220));
-  const squash = reduce ? 1 : speaking ? 1 + Math.sin(t * Math.PI * 4.6) * 0.012 : 1;
+  const sc = Math.min(BW / f.ref.w, BH / f.ref.h, BW * 1.15 / f.own.w, BH * 1.1 / f.own.h);
+  const m = motion(now, speaking, PS), flip = S.flip ? -1 : 1;
   const cx = bx + BW / 2, base = im._bust ? H + 40 : by + BH;
-  // shadow
-  if (!im._bust) { g.fillStyle = 'rgba(0,0,0,.28)'; g.beginPath(); g.ellipse(cx, base - 6, dw * 0.32 * (1 + bob / 400), 22, 0, 0, 7); g.fill(); }
-  g.save(); g.translate(cx, base + bob); g.scale(pop * (S.flip ? -1 : 1) / squash, pop * squash);
-  g.drawImage(im, -(ref.x + ref.w / 2) * sc, -(ref.y + ref.h) * sc, iw * sc, ih * sc); g.restore();
-  // pointer arrow toward the newest board element
-  if (pose === 'point' && P.pointTarget && speaking) {
-    const tg = P.pointTarget; const tip = im._tip, sx = tip ? cx + (tip[0] - (ref.x + ref.w / 2)) * sc * (S.flip ? -1 : 1) : cx - dw * 0.42 * (S.flip ? -1 : 1), sy = tip ? base + bob - (ref.y + ref.h - tip[1]) * sc : base + bob - dh * 0.72;
-    const tx = Math.min(tg.x + tg.w + 30, W - 80), ty = tg.y + tg.h / 2;
-    const k = ease((now - P.poseChangedAt) / 250);
-    const ex = sx + (tx - sx) * k, ey = sy + (ty - sy) * k;
-    g.strokeStyle = '#e8336f'; g.lineWidth = 12; g.setLineDash([24, 18]); g.lineCap = 'round';
-    g.beginPath(); g.moveTo(sx, sy); g.quadraticCurveTo((sx + ex) / 2 - 60, Math.min(sy, ey) - 40, ex, ey); g.stroke(); g.setLineDash([]);
-    const ang = Math.atan2(ey - (Math.min(sy, ey) - 40), ex - ((sx + ex) / 2 - 60));
-    g.fillStyle = '#e8336f'; g.beginPath(); g.moveTo(ex, ey); g.lineTo(ex - 40 * Math.cos(ang - 0.45), ey - 40 * Math.sin(ang - 0.45)); g.lineTo(ex - 40 * Math.cos(ang + 0.45), ey - 40 * Math.sin(ang + 0.45)); g.closePath(); g.fill();
-  }
-  // reaction bubble
-  if (P.react && now < P.react.until && P.react.text) {
-    g.font = '800 54px ' + F.d; const tw = g.measureText(P.react.text).width;
-    const bx2 = clamp(cx - tw / 2 - 30, 30, W - tw - 90), by2 = by - 40;
-    g.fillStyle = '#fff'; rr(bx2, by2, tw + 60, 90, 45); g.fill();
-    g.fillStyle = '#16181d'; g.fillText(P.react.text, bx2 + 30, by2 + 62);
-  }
+  drawFig(f, cx, base, sc, flip, m.bob, m.pop, m.squash, false);
+  if (pose === 'point' && P.pointTarget && speaking) drawPointer(now, f, cx, base, m.bob, sc, flip);
+  drawReaction(now, cx, by);
+}
+/* Two characters, like the anime explainer shorts: the teacher on the right, the student on the left turned toward
+   her. Whoever is talking is drawn in front at full size and moves with her voice; the other listens a little smaller
+   and dimmer. Two pictures with a marked face (head) are scaled so the faces match; others fit the same box. */
+function drawDuo(now, s, speaking) {
+  const turn = turnNow(s, sceneProgress(now));
+  const tTalk = speaking && turn.on && turn.who === 't', sTalk = speaking && turn.on && turn.who === 's';
+  P.speaker = turn.who;
+  const tPose = teacherPose(now, s, turn, speaking), sPose = studentPose(now, s, turn, speaking);
+  P.pose = tPose; P.poseChangedAt = PS.exprAt; P.pose2 = sPose;
+  const tf = figure(poseImg(tPose), charImgs.idle), sf = figure(poseImg2(sPose), charImgs2.idle);
+  if (!tf || !sf) return;
+  const BW = 500, BH = 640, HEAD = 215;
+  const scaleOf = f => f.head && tf.head && sf.head ? HEAD / f.head.w : Math.min(BW / f.ref.w, BH / f.ref.h);
+  const front = turn.who, kT = front === 't' ? 1 : 0.92, kS = front === 's' ? 1 : 0.92;
+  const tx = W * 0.71, sx = W * 0.29, baseOf = f => f.im._bust ? H + 40 : H - 30;
+  const tm = motion(now, tTalk, PS), sm = motion(now, sTalk, PS2);
+  const tFlip = S.flip ? -1 : 1, sFlip = -1;                                     // the student faces the teacher
+  const drawT = () => drawFig(tf, tx, baseOf(tf), scaleOf(tf) * kT, tFlip, tm.bob, tm.pop, tm.squash, front !== 't');
+  const drawS = () => drawFig(sf, sx, baseOf(sf), scaleOf(sf) * kS, sFlip, sm.bob, sm.pop, sm.squash, front !== 's');
+  if (front === 's') { drawT(); drawS(); } else { drawS(); drawT(); }
+  if (tPose === 'point' && P.pointTarget && tTalk) drawPointer(now, tf, tx, baseOf(tf), tm.bob, scaleOf(tf) * kT, tFlip);
+  drawReaction(now, tx, baseOf(tf) - tf.ref.h * scaleOf(tf) * kT);
 }
 function drawEnd(now) {
   const a = P.exporting ? 1 : ease((now - (P.endedAt || 0)) / 300);
@@ -1092,8 +1301,17 @@ function drawEnd(now) {
   if (recap && recap.items) recap.items.slice(0, 3).forEach((it, i) => g.fillText('✓  ' + it.replace(/\*/g, ''), W / 2, 500 + i * 80));
   const cr = credit();
   if (cr.kind === 'builtin' || cr.kind === 'clone') { g.font = '700 30px ' + F.b; g.fillStyle = 'rgba(255,255,255,.55)'; g.fillText('Narrated with an AI voice', W / 2, 820); }
-  if (!userImgs.idle && CHAR_ART) { g.font = '700 26px ' + F.b; g.fillStyle = 'rgba(255,255,255,.45)'; g.fillText('Character art: LisadiKaprio (CC BY 4.0)', W / 2, 872); }
+  const art = artCredit();
+  if (art) { g.font = '700 26px ' + F.b; g.fillStyle = 'rgba(255,255,255,.45)'; g.fillText(art, W / 2, 872); }
   g.textAlign = 'left'; g.globalAlpha = 1;
+}
+/* the artists of the built-in pictures this video shows (a viewer's own pictures need no credit here) */
+function artCredit() {
+  const arts = [];
+  if (!userImgs.idle && CHAR_ART) arts.push(CHAR_ART);
+  if (isDuo(P.lec) && !userImgs2.idle && CHAR_ART2 && hasPose2('idle')) arts.push(CHAR_ART2);
+  const who = [...new Set(arts.map(a => a.by ? a.by + (a.lic ? ' (' + a.lic + ')' : '') : 'LisadiKaprio (CC BY 4.0)'))];
+  return who.length ? 'Character art: ' + who.join(', ') : '';
 }
 /* 30 fps while playing (the video itself is 30 fps) and 15 fps when idle, even on 120/144 Hz screens,
    so the voice engine keeps most of the CPU while it voices the next scene. */
@@ -1194,15 +1412,27 @@ function cleanScreen(sc) {
   }
   return out;
 }
+/* a conversation scene's lines, in order: who says it (the teacher "t" or the student "s") and what they say; the
+   scene's narration is all of them together, so the board's marked words and the captions count over the whole scene */
+function cleanLines(ls) {
+  if (!Array.isArray(ls)) return null;
+  const out = ls.slice(0, 12).map(l => ({ who: l && l.who === 's' ? 's' : 't', text: cleanStr(l && l.text, 220) })).filter(l => l.text);
+  return out.length ? out : null;
+}
 function validate(o) {
   if (!o || typeof o !== 'object') throw new Error('The script came back in the wrong format. Try again.');
   if (o.refusal) throw new Error('The AI declined: ' + cleanStr(o.refusal, 200));
-  const scenes = (Array.isArray(o.scenes) ? o.scenes : []).slice(0, 14).map(s => ({
-    type: SCENE_TYPES.includes(s && s.type) ? s.type : 'concept',
-    pose: SCENE_POSES.includes(s && s.pose) ? s.pose : 'idle',
-    narration: cleanStr(s && s.narration, 320),
-    screen: cleanScreen(s && s.screen)
-  })).filter(s => s.narration);
+  const scenes = (Array.isArray(o.scenes) ? o.scenes : []).slice(0, 14).map(s => {
+    const lines = cleanLines(s && s.lines);
+    const out = {
+      type: SCENE_TYPES.includes(s && s.type) ? s.type : 'concept',
+      pose: SCENE_POSES.includes(s && s.pose) ? s.pose : 'idle',
+      narration: lines ? lines.map(l => l.text).join(' ') : cleanStr(s && s.narration, 320),
+      screen: cleanScreen(s && s.screen)
+    };
+    if (lines) out.lines = lines;
+    return out;
+  }).filter(s => s.narration);
   if (scenes.length < 3) throw new Error('The script was too short to make a video. Paste a longer passage and try again.');
   const quiz = (Array.isArray(o.quiz) ? o.quiz : []).slice(0, 3).map(q => {
     if (q && q.kind === 'recall') return { kind: 'recall', q: cleanStr(q.q, 220), answer: cleanStr(q.answer, 400) };
@@ -1238,6 +1468,8 @@ async function generate(focusLec) {
   const cfg = llmCfg();
   const mode = focusLec ? (focusLec.mode || 'explain') : document.querySelector('input[name=mode]:checked').value;
   const opts = { len: $('#len').value, level: $('#level').options[$('#level').selectedIndex].text + ' (' + $('#level').value + ')', tone: $('#tone').value, mode, focus: focusLec && focusLec.deeper ? focusLec.deeper.focus : '', photoCount: focusLec ? 0 : photos.length };
+  // two characters: the writers get their names and write who says what ("T:" / "S:" lines); a follow-up keeps its lecture's names
+  opts.duo = duoOn() ? (focusLec && focusLec.cast ? Object.assign({}, focusLec.cast) : castNow()) : null;
   // Whole guide: the guide is split into parts in order (engine/aiprompt.js) and kept in this browser; part 1 is made
   // now, and each video's end screen makes the next part
   let part = focusLec && focusLec.nextPart ? focusLec.nextPart : null;
@@ -1265,12 +1497,22 @@ async function generate(focusLec) {
   try {
     const job = 'g' + uid();
     // voice each scene as soon as its text arrives, so the video is nearly ready when the script is
-    const pv = activeVoice(); let pvData = null, pvDone = 0;
+    const pv = activeVoice(); let pvData = null, pvDone = 0, plDone = 0;
     if (isAI(pv) && voiceUsable(pv) && engineState.speakReady) { try { pvData = await aiVoiceData(pv); } catch (e) { pvData = null; } }
+    const svData = pvData ? studentVoiceData(pv) : null;
     const off = window.app.llm.onDelta(({ job: j, text }) => {
       if (j !== job) return;
       const n = (text.match(/"narration"/g) || []).length; $('#genFill').style.width = Math.min(95, 6 + n * 9) + '%'; if (n) say('Writing scene ' + n + '…');
       if (!pvData) return;
+      // a conversation: each finished line in its speaker's voice (the same voices and words as the lecture's, so they are reused)
+      const lns = [...text.matchAll(/\{"who":"([ts])","text":"((?:[^"\\]|\\.)*)"\}/g)];
+      if (lns.length) {
+        for (; plDone < lns.length && plDone < 120; plDone++) {
+          let line = ''; try { line = cleanStr(JSON.parse('"' + lns[plDone][2] + '"'), 220); } catch (e) { continue; }
+          if (line) window.app.tts.speak(line, lns[plDone][1] === 's' ? svData : pvData, 'pre:' + plDone).catch(() => {});
+        }
+        return;
+      }
       const found = [...text.matchAll(/"narration"\s*:\s*"((?:[^"\\]|\\.)*)"/g)];
       for (; pvDone < found.length && pvDone < 14; pvDone++) {
         let line = ''; try { line = cleanStr(JSON.parse('"' + found[pvDone][1] + '"'), 320); } catch (e) { continue; }
@@ -1285,6 +1527,9 @@ async function generate(focusLec) {
     const offS = window.app.llm.onStatus ? window.app.llm.onStatus(({ job: j, text: t }) => { if (j === job && t) say(t); }) : () => {};
     try { text = await window.app.llm.generate({ provider: 'local', writer: S.writer || 'auto', aiw: S.aiwModel === 'small' ? 'small' : 'std', groqModel: S.groqModel || '', schema: scriptSchema(), source: trimmed, opts: Object.assign({}, opts, { range: LEN[opts.len] }) }, buildPrompt(self.DSLAiPrompt ? self.DSLAiPrompt.fit(trimmed, self.DSLAiPrompt.BUDGET.chrome) : trimmed.slice(0, 6000), opts), [], job); } finally { off(); offS(); }
     const lec = validate(extractJSON(text || ''));
+    // a writer that wrote for one character (Chrome's built-in AI, say): the student's questions and reactions are added
+    if (opts.duo && !isDuo(lec) && self.DSLWriter && self.DSLWriter.duoize) { try { self.DSLWriter.duoize(lec, opts); } catch (e) { /* stays one character */ } }
+    if (opts.duo && isDuo(lec)) lec.cast = Object.assign({}, opts.duo);
     lec.source = self.DSLAiPrompt ? self.DSLAiPrompt.fit(trimmed, self.DSLAiPrompt.BUDGET.saved) : trimmed.slice(0, 4000); lec.created = Date.now(); lec.mode = mode;
     if (part) lec.series = { sid: part.sid, i: part.i, n: part.n, titles: part.titles };
     S.lectures.unshift(lec); S.lectures = S.lectures.slice(0, 40); save();
@@ -1600,7 +1845,8 @@ function tagVideo(buf, ext, text) {
 let exportCancel = null;
 function metaText(cr) {
   const voice = cr.kind === 'clone' ? 'AI voice clone' : cr.kind === 'builtin' ? 'AI voice (Kokoro)' : cr.kind === 'recording' ? 'recorded by the creator' : 'none';
-  return 'Made with Doomscroll Lectures. AI-generated script. Voice: ' + voice + '.';
+  const art = artCredit();
+  return 'Made with Doomscroll Lectures. AI-generated script. Voice: ' + voice + '.' + (art ? ' ' + art + '.' : '');
 }
 function setControlsBusy(on) {
   ['#playBtn', '#prevBtn', '#nextBtn', '#exportBtn', '#genBtn', '#studioBtn', '#voiceSel', '#voCloneGo', '#voSync', '#voRemove'].forEach(id => { const e = $(id); if (e) e.disabled = on; });
@@ -1679,7 +1925,7 @@ async function exportFast(prof, voRec, isCancelled, preset, squeeze) {
   let bounds;
   if (voRec) bounds = sceneBounds(voRec, P.lec, voRec.dur);
   else { bounds = [0]; P.lec.scenes.forEach(s => bounds.push(bounds[bounds.length - 1] + estDur(s))); }
-  P.wordsBy = recWords(voRec, P.lec);
+  P.wordsBy = recWords(voRec, P.lec); P.turnsBy = recTurns(voRec, P.lec);
   const mainDur = bounds[bounds.length - 1], total = mainDur + 2.5, nFrames = Math.ceil(total * fps);
   // voice loudness per frame drives the mouth, matching the exported audio
   const level = new Float32Array(nFrames);
@@ -1926,6 +2172,11 @@ function recWords(rec, lec) {
   const n = lec.scenes.length;
   return rec && Array.isArray(rec.words) && rec.words.length === n && rec.syncFor === lec.scenes.map(s => s.narration.length).join(',') ? rec.words : null;
 }
+/* when each line of a conversation scene starts and ends (an AI narration made line by line keeps them) */
+function recTurns(rec, lec) {
+  const n = lec.scenes.length;
+  return rec && Array.isArray(rec.turns) && rec.turns.length === n && rec.syncFor === lec.scenes.map(s => s.narration.length).join(',') ? rec.turns : null;
+}
 function sceneBounds(rec, lec, dur) {
   const n = lec.scenes.length;
   if (rec.sync && rec.sync.length === n + 1 && rec.syncFor === lec.scenes.map(s => s.narration.length).join(',')) return rec.sync;
@@ -1948,7 +2199,7 @@ async function playRecording(i, opts = {}) {
   const player = await buildChain(T, buf, prof, opts.exportDest);
   if (run !== speechRun) { disposeChain(); return false; }
   P.streaming = false;
-  P.audioBounds = opts.syncing ? null : sceneBounds(rec, P.lec, buf.duration); P.wordsBy = opts.syncing ? null : recWords(rec, P.lec);
+  P.audioBounds = opts.syncing ? null : sceneBounds(rec, P.lec, buf.duration); P.wordsBy = opts.syncing ? null : recWords(rec, P.lec); P.turnsBy = opts.syncing ? null : recTurns(rec, P.lec);
   const offset = opts.syncing ? 0 : P.audioBounds[i];
   P.mode = 'audio'; P.syncing = opts.syncing ? { times: [0], rec } : null; setScene(opts.syncing ? 0 : i);
   const startAt = T.now() + 0.08; AE.t0 = startAt - offset; AE.run = run;
@@ -1997,7 +2248,11 @@ async function finishSync(dur) {
 /* ---- AI narration: voiced scene by scene in the background, playable while it works ---- */
 const VO = { jobs: new Map(), current: null };
 let engineState = { speakReady: false, cloneReady: false, threads: 0 };
-const narrHash = lec => lec.scenes.map(s => s.narration).join('\u0001');
+const narrHash = lec => lec.scenes.map(s => Array.isArray(s.lines) ? s.lines.map(l => l.who + '\u0003' + l.text).join('\u0004') : s.narration).join('\u0001');
+/* the student speaks with one of the built-in AI voices (Settings), at the teacher's speed */
+const studentPreset = () => /^[a-z]{2}_[a-z]+$/.test(S.studentVoice || '') ? S.studentVoice : 'af_bella';
+const studentVoiceData = v => ({ preset: studentPreset(), speed: +(v && v.rate) || 1 });
+const studentSig = v => studentPreset() + ':' + (+(v && v.rate) || 1);
 async function refreshEngineState() {
   try { engineState = await window.app.tts.status(); } catch (e) { engineState = { speakReady: false, cloneReady: false }; }
   return engineState;
@@ -2014,7 +2269,7 @@ function shippedNarration() {
   return shippedP || (shippedP = window.app.localJSON('models/example/narration.json').then(j => {
     if (!j || !j.wav) return null;
     const bin = atob(j.wav), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
-    return { lecture: j.lecture, hash: j.hash, dur: j.dur, sync: j.sync, syncFor: j.syncFor, blob: new Blob([u], { type: 'audio/wav' }) };
+    return { lecture: j.lecture, hash: j.hash, dur: j.dur, sync: j.sync, syncFor: j.syncFor, words: Array.isArray(j.words) ? j.words : null, turns: Array.isArray(j.turns) ? j.turns : null, blob: new Blob([u], { type: 'audio/wav' }) };
   }).catch(() => { shippedP = null; return null; }));
 }
 /* A narration that needs no voicing: one kept in this browser, or the example's that ships with the page. Any other text or voice has a different hash. */
@@ -2023,10 +2278,10 @@ async function readyNarration(job) {
   if (stored && stored.hash === job.hash) return stored;
   if (job.lec.id !== 'demo') return null;
   const s = await shippedNarration();
-  return s && s.lecture === job.lec.id && s.hash === job.hash ? { blob: s.blob, name: 'AI voice: ' + job.v.name, key: job.key + ':shipped', dur: s.dur, sync: s.sync, syncFor: s.syncFor, hash: s.hash, ai: { voiceId: job.v.id, kind: job.v.kind } } : null;
+  return s && s.lecture === job.lec.id && s.hash === job.hash ? { blob: s.blob, name: 'AI voice: ' + job.v.name, key: job.key + ':shipped', dur: s.dur, sync: s.sync, syncFor: s.syncFor, words: s.words, turns: s.turns, hash: s.hash, ai: { voiceId: job.v.id, kind: job.v.kind } } : null;
 }
 function getJob(lec, v) {
-  const key = voKeyFor(lec, v), hash = narrHash(lec) + '\u0002' + voiceSig(v);
+  const key = voKeyFor(lec, v), hash = narrHash(lec) + '\u0002' + voiceSig(v) + (isDuo(lec) ? '\u0002' + studentSig(v) : '');
   let job = VO.jobs.get(key);
   if (!job || job.hash !== hash) { job = { key, lec, v, hash, parts: new Array(lec.scenes.length).fill(null), waiters: new Set(), done: false, error: null, started: false, cancelled: false, sceneNow: 0, sceneProg: 0 }; VO.jobs.set(key, job); }
   return job;
@@ -2043,6 +2298,26 @@ function waitScene(job, i) {
   });
 }
 function cancelJob(job) { if (!job || job.done) return; job.cancelled = true; window.app.tts.cancel(job.key); notify(job); VO.jobs.delete(job.key); }
+/* One scene's voice. A conversation scene is voiced line by line, each in its speaker's voice, with a short pause
+   between speakers (TURN_GAP); every word keeps who said it (words[].who), and turns says when each line starts and
+   ends, so the captions and the characters follow whoever is talking. The voice engine's job ids are "<lecture>:<number>". */
+async function voiceScene(sc, i, voice, svoice, scope) {
+  const asPcm = w => { const p = w instanceof Float32Array ? w : Float32Array.from(w); p.words = w.words || null; return p; };
+  if (!Array.isArray(sc.lines) || !sc.lines.length) return asPcm(await window.app.tts.speak(sc.narration, voice, scope + ':' + i));
+  const parts = await Promise.all(sc.lines.map((l, j) => window.app.tts.speak(l.text, l.who === 's' ? svoice : voice, scope + ':' + (i * 100 + j)).then(asPcm)));
+  const SRA = 24000, gap = Math.round(SRA * TURN_GAP);
+  const len = parts.reduce((a, p) => a + p.length, 0) + gap * (parts.length - 1);
+  const out = new Float32Array(len), words = [], turns = []; let o = 0, timed = true;
+  parts.forEach((p, j) => {
+    const who = sc.lines[j].who, t0 = o / SRA;
+    out.set(p, o);
+    if (p.words) p.words.forEach(w => words.push({ w: w.w, s: +(w.s + t0).toFixed(3), e: +(w.e + t0).toFixed(3), who })); else timed = false;
+    turns.push({ who, s: +t0.toFixed(3), e: +((o + p.length) / SRA).toFixed(3) });
+    o += p.length + gap;
+  });
+  out.words = timed ? words : null; out.turns = turns;
+  return out;
+}
 async function runJob(job) {
   if (job.started || job.done) return job.promise;
   // a narration that is already made needs no voice engine
@@ -2057,14 +2332,13 @@ async function runJob(job) {
   job.promise = (async () => {
     const stored = await idb.get(job.key);
     if (stored && stored.hash === job.hash) { job.rec = stored; job.done = true; notify(job); return job.rec; }
-    const voice = await aiVoiceData(job.v);
+    const voice = await aiVoiceData(job.v), svoice = studentVoiceData(job.v);
     VO.current = job;
     // every scene is handed to the voice workers at once; they finish in order, several at a time
     await Promise.all(job.lec.scenes.map(async (sc, i) => {
       if (job.parts[i]) return;
-      const wav = await window.app.tts.speak(sc.narration, voice, job.key + ':' + i);
+      const pcm = await voiceScene(sc, i, voice, svoice, job.key);
       if (job.cancelled) throw new Error('cancelled');
-      const pcm = wav instanceof Float32Array ? wav : Float32Array.from(wav); pcm.words = wav.words || null;
       job.parts[i] = pcm;
       notify(job);
     }));
@@ -2078,7 +2352,7 @@ async function runJob(job) {
     bounds.push(len / SRA);
     let peak = 0; for (let i = 0; i < len; i++) peak = Math.max(peak, Math.abs(all[i]));
     if (peak > 0.95) { const k = 0.95 / peak; for (let i = 0; i < len; i++) all[i] *= k; }
-    job.rec = { blob: encodeWav(all, SRA), name: 'AI voice: ' + job.v.name, key: job.key + ':' + Date.now(), dur: len / SRA, sync: bounds, syncFor: job.lec.scenes.map(s => s.narration.length).join(','), words: job.parts.map(p => p.words || null), hash: job.hash, ai: { voiceId: job.v.id, kind: job.v.kind } };
+    job.rec = { blob: encodeWav(all, SRA), name: 'AI voice: ' + job.v.name, key: job.key + ':' + Date.now(), dur: len / SRA, sync: bounds, syncFor: job.lec.scenes.map(s => s.narration.length).join(','), words: job.parts.map(p => p.words || null), turns: job.parts.map(p => p.turns || null), hash: job.hash, ai: { voiceId: job.v.id, kind: job.v.kind } };
     if (S.voices.some(x => x.id === job.v.id)) await idb.set(job.key, job.rec);
     job.done = true; notify(job);
     return job.rec;
@@ -2119,7 +2393,7 @@ async function playAI(i, run) {
   if (job.done && job.rec) return playRecording(i, { run, rec: job.rec });
   const T = await loadTone(); await T.start();
   if (run !== speechRun) return;
-  P.credit = { kind: v.kind }; P.streaming = true; P.mode = 'audio'; P.wordsBy = [];
+  P.credit = { kind: v.kind }; P.streaming = true; P.mode = 'audio'; P.wordsBy = []; P.turnsBy = [];
   const n = P.lec.scenes.length;
   for (let k = i; k < n; k++) {
     setScene(k); P.audioProg = 0; P.waiting = !job.parts[k]; P.watched.add(k);
@@ -2131,7 +2405,7 @@ async function playAI(i, run) {
     const ab = T.getContext().rawContext.createBuffer(1, pcm.length, 24000); ab.copyToChannel(pcm, 0);
     const player = await buildChain(T, new T.ToneAudioBuffer(ab), v, null);
     if (run !== speechRun) { disposeChain(); return; }
-    P.streamDur = pcm.length / 24000; P.wordsBy = P.wordsBy || []; P.wordsBy[k] = pcm.words || null;
+    P.streamDur = pcm.length / 24000; P.wordsBy = P.wordsBy || []; P.wordsBy[k] = pcm.words || null; P.turnsBy = P.turnsBy || []; P.turnsBy[k] = pcm.turns || null;
     const startAt = T.now() + 0.04; AE.t0 = startAt; AE.run = run;
     setStatus('#playStatus', 'Playing: ' + v.name + (job.done ? '.' : ' (voicing the rest in the background).'));
     await new Promise(res => { player.onstop = res; player.start(startAt); });
@@ -2222,7 +2496,7 @@ async function renderVoPanel() {
   $('#voTitle').textContent = ai ? 'Narration: ' + v.name : 'Your voiceover for this lecture';
   if (ai) return renderAIPanel(v);
   const ol = $('#voScript'); ol.textContent = '';
-  P.lec.scenes.forEach(s => ol.append(el('li', null, s.narration)));
+  P.lec.scenes.forEach(s => { const li = el('li'); scriptLines(s, P.lec).forEach((t, k) => { if (k) li.append(document.createElement('br')); li.append(t); }); ol.append(li); });
   $('#voCount').textContent = P.lec.scenes.length;
   const rec = await idb.get(voKey(P.lec));
   $('#voSync').disabled = !rec; $('#voRemove').hidden = !rec;
@@ -2693,6 +2967,7 @@ $('#licClose').onclick = () => $('#licDlg').close();
 async function startup() {
   await refreshEngineState();
   try { VOICE_LIST = await window.app.voiceList(); } catch (e) { VOICE_LIST = []; }
+  renderCast();
   if (window.app.setGentle) window.app.setGentle(!!S.gentle);
   if (window.app.setGpu) window.app.setGpu(S.gpu !== false);
   renderSetupCard(); renderModelBox(); autoVoice(); renderVoPanel();
@@ -2843,11 +3118,55 @@ $('#voSync').onclick = async () => {
 };
 document.addEventListener('keydown', e => { if (P.syncing && e.code === 'Space' && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) { e.preventDefault(); syncTap(); } });
 $('#flip').checked = S.flip; $('#flip').addEventListener('change', e => { S.flip = e.target.checked; save(); });
+/* ---- the characters: two or one, their names, whose pictures the slots show, and the student's voice ---- */
+const STUDENT_VOICES = [['af_bella', 'Bella'], ['af_heart', 'Heart'], ['af_sarah', 'Sarah'], ['af_sky', 'Sky'], ['af_aoede', 'Aoede'], ['af_kore', 'Kore'], ['af_nova', 'Nova'], ['am_michael', 'Michael'], ['am_fenrir', 'Fenrir'], ['am_puck', 'Puck'], ['am_echo', 'Echo'], ['am_eric', 'Eric']];
+function renderCast() {
+  const duo = duoOn(), c = castNow();
+  document.querySelectorAll('input[name=cast]').forEach(r => { r.checked = r.value === (duo ? 'duo' : 'solo'); });
+  $('#namesRow').hidden = !duo; $('#picTabs').hidden = !duo; $('#studentVoiceField').hidden = !duo;
+  if (!duo && picWho === 's') { picWho = 't'; renderPoseSlots(); }
+  document.querySelectorAll('input[name=picWho]').forEach(r => { r.checked = r.value === picWho; });
+  const n = S.names || {};
+  if (document.activeElement !== $('#nameT')) $('#nameT').value = cleanName(n.t);
+  if (document.activeElement !== $('#nameS')) $('#nameS').value = cleanName(n.s);
+  $('#nameT').placeholder = (CHAR_ART && CHAR_ART.name) || 'Yuki'; $('#nameS').placeholder = (CHAR_ART2 && CHAR_ART2.name) || 'Momo';
+  const sel = $('#studentVoiceSel');
+  if (!sel.options.length) {
+    const list = VOICE_LIST.length ? VOICE_LIST.map(x => [x.id, x.name]) : STUDENT_VOICES;
+    list.forEach(([id, name]) => { const o = el('option', null, name); o.value = id; sel.append(o); });
+  }
+  sel.value = studentPreset();
+  // the built-in pictures and their artist, with a link to the artist's page
+  const hint = $('#artHint'); hint.textContent = '';
+  const arts = [CHAR_ART, duo ? CHAR_ART2 : null].filter(a => a && a.poses);
+  if (arts.length) {
+    const same = arts.length === 2 && arts[0].by && arts[0].by === arts[1].by && arts[0].url === arts[1].url;
+    const link = a => { if (!/^https:\/\//.test(a.url || '')) return document.createTextNode(a.by || ''); const x = el('a', null, a.by); x.href = a.url; x.target = '_blank'; x.rel = 'noopener noreferrer'; return x; };
+    if (same) hint.append('The built-in characters, ' + (arts[0].name || 'Yuki') + ' and ' + (arts[1].name || 'Momo') + ', are drawn by ', link(arts[0]), ', with small marks added. ');
+    else arts.forEach(a => hint.append((a.credit || '') + (a.by && a.url ? ' (' : ''), a.by && a.url ? link(a) : '', a.by && a.url ? '). ' : '. '));
+    hint.append('Videos that show them end with a one-line credit to the artist.');
+  }
+  $('#castHint').textContent = duo ? c.t + ' explains. ' + c.s + ' asks what you would ask, guesses wrong and sums up. Applies to new videos.' : 'One character explains everything. Applies to new videos.';
+}
+/* the example follows the characters: two or one, and their names */
+function refreshDemo() {
+  const showing = P.lec === DEMO;
+  DEMO = demoLecture(); renderLibrary();
+  if (showing && !P.exporting) loadLecture(DEMO);
+}
+document.querySelectorAll('input[name=cast]').forEach(r => r.addEventListener('change', () => { S.style = r.value === 'solo' ? 'solo' : 'duo'; save(); refreshCharImgs(); renderCast(); refreshDemo(); }));
+document.querySelectorAll('input[name=picWho]').forEach(r => r.addEventListener('change', () => { picWho = r.value === 's' ? 's' : 't'; renderPoseSlots(); }));
+['t', 's'].forEach(k => {
+  const inp = $(k === 't' ? '#nameT' : '#nameS');
+  inp.addEventListener('input', e => { S.names = Object.assign({}, S.names, { [k]: cleanName(e.target.value) }); save(); renderCast(); });
+  inp.addEventListener('change', () => { renderCast(); refreshDemo(); });          // once typed: the example says the new names
+});
+$('#studentVoiceSel').addEventListener('change', e => { S.studentVoice = e.target.value; save(); renderVoPanel(); autoVoice(); });
 $('#mouthAnim').addEventListener('change', e => { S.mouthAnim = e.target.checked; save(); });
 $('#autoCut').checked = S.autoCut !== false; $('#autoCut').addEventListener('change', e => { S.autoCut = e.target.checked; save(); });
-$('#recut').onclick = recutAll; $('#recut').hidden = !Object.keys(userImgs).length;
+$('#recut').onclick = recutAll; $('#recut').hidden = !Object.keys(userImgs).length && !Object.keys(userImgs2).length;
 $('#exportSize').value = S.exportSize === 'hd' ? 'hd' : 'small'; $('#exportSize').addEventListener('change', e => { S.exportSize = e.target.value; save(); });
-$('#resetChar').onclick = () => { userImgs = {}; saveChars(); };
+$('#resetChar').onclick = () => { if (picWho === 's') userImgs2 = {}; else userImgs = {}; saveChars(); };
 $('#genBtn').onclick = () => { window.app.tts.warm(activeVoice().kind).catch(() => {}); generate(null); };   // the voice engine gets ready while the script is written
 // it already starts getting ready when text is pasted or typed, so the first scene is voiced sooner after "Make my video"
 let warmedAt = 0;
@@ -2857,7 +3176,7 @@ $('#stopBtn').onclick = () => { if (P.exporting && exportCancel) { stopPlayback(
 $('#prevBtn').onclick = () => { const playing = ['tts', 'speech', 'timed', 'audio'].includes(P.mode); if (playing) playFrom(Math.max(0, P.idx - 1)); else { P.mode = 'idle'; P.idx = Math.max(0, P.idx - 1); } };
 $('#nextBtn').onclick = () => { const playing = ['tts', 'speech', 'timed', 'audio'].includes(P.mode); const n = P.idx + 1; if (n >= P.lec.scenes.length) return; if (playing) playFrom(n); else { P.mode = 'idle'; P.idx = n; } };
 $('#exportBtn').onclick = exportVideo;
-$('#copyBtn').onclick = async () => { try { await navigator.clipboard.writeText(P.lec.scenes.map(s => s.narration).join('\n\n')); setStatus('#playStatus', 'Narration copied. Paste it anywhere.'); } catch (e) { setStatus('#playStatus', 'Copy didn\'t work. Try again.', true); } };
+$('#copyBtn').onclick = async () => { try { await navigator.clipboard.writeText(P.lec.scenes.map(s => scriptLines(s, P.lec).join('\n')).join('\n\n')); setStatus('#playStatus', 'Narration copied. Paste it anywhere.'); } catch (e) { setStatus('#playStatus', 'Copy didn\'t work. Try again.', true); } };
 $('#reviewBtn').onclick = startReview;
 $('#nudgeKeep').onclick = () => $('#nudge').classList.remove('show');
 $('#nudgeDone').onclick = () => { $('#nudge').classList.remove('show'); doneForToday(); };
@@ -2872,7 +3191,7 @@ $('#streakOn').addEventListener('change', e => { S.streakOn = e.target.checked; 
 $('#hideGame').addEventListener('change', e => { S.hideGame = e.target.checked; save(); renderStats(); });
 $('#wipeBtn').onclick = () => {
   if ($('#wipeBtn').dataset.armed !== '1') { $('#wipeBtn').dataset.armed = '1'; $('#wipeBtn').textContent = 'Click again to delete everything'; return; }
-  try { localStorage.removeItem('dsl.v1'); localStorage.removeItem('dsl.chars'); localStorage.removeItem('dsl.groqKey'); localStorage.removeItem('dsl.orKey'); localStorage.removeItem('dsl.orModels'); } catch (e) {}
+  try { localStorage.removeItem('dsl.v1'); localStorage.removeItem('dsl.chars'); localStorage.removeItem('dsl.chars2'); localStorage.removeItem('dsl.groqKey'); localStorage.removeItem('dsl.orKey'); localStorage.removeItem('dsl.orModels'); } catch (e) {}
   // voice clips, cloned voices, voiceovers and the voice model live in IndexedDB
   const drop = name => new Promise(res => { try { const r = indexedDB.deleteDatabase(name); r.onsuccess = r.onerror = r.onblocked = () => res(); } catch (e) { res(); } });
   Promise.resolve(window.app.models.remove()).catch(() => {}).then(() => idbClose()).then(() => drop('dsl')).then(() => drop('dsl-engine')).then(() => location.reload());
@@ -2890,7 +3209,7 @@ function renderThemes() {
   });
 }
 
-renderPoseSlots(); refreshCharImgs(); renderLibrary(); loadLecture(DEMO); renderVoiceSel();
+renderPoseSlots(); refreshCharImgs(); renderCast(); renderLibrary(); loadLecture(DEMO); renderVoiceSel();
 startup();
 document.fonts && document.fonts.load('800 64px "Bricolage Grotesque"');
 document.fonts && document.fonts.load('700 56px "Atkinson Hyperlegible"');

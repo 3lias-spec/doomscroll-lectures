@@ -126,6 +126,71 @@
     return t.replace(/\s+/g, ' ').trim();
   }
 
+  const IS_ARE = t => { const w = String(t).trim().split(/\s+/).pop(); return (/(?:[^su]s|ies)$/i.test(w) || (/(?:ae|ia)$/.test(w) && !/^\p{Lu}/u.test(w))) && !/(?:ss|us|is|sis)$/i.test(w) ? 'are' : 'is'; };
+  // "what a differential equation is": a thing you can count gets "a"; ideas and substances ("photosynthesis") don't
+  const COUNT = /(?:equation|function|theorem|triangle|circle|angle|cell|atom|molecule|number|fraction|polynomial|derivative|integral|vector|matrix|graph|force|reaction|bond|organism|treaty|law|rule|formula|principle|model|method|variable|ratio|sequence|series|limit|proof|machine|engine|organ|gland|planet|star|wave|current|circuit|word|clause|sentence|verb|noun|poem|novel|war|revolution|empire|state|system)$/i;
+  const withAFor = sv => t => sv || !t || !/^\p{Ll}/u.test(t) || /^(?:a|an|the|this|that|your|our|their)\s/i.test(t) || IS_ARE(t) === 'are' || !COUNT.test(String(t).trim()) ? t : (/^[aeiou]/i.test(t) ? 'an ' : 'a ') + t;
+
+  /* ---------- two characters talking (like the anime explainer shorts) ----------
+     The teacher says what the one-character script says; the student asks what a viewer would ask before it, reacts
+     after it, waits in the "pause and guess" scene and sums up in the recap. */
+  const nameOf = (v, d) => { const t = String(v || '').replace(/[^\p{L}\p{N} '’-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 20); return t || d; };
+  const lcFirst = t => t ? t.charAt(0).toLowerCase() + t.slice(1) : t;
+  const cutLine = (t, n) => { t = String(t).replace(/\s+/g, ' ').trim(); if (t.length <= n) return t; const c = t.slice(0, n); const k = c.lastIndexOf(' '); return (k > n * 0.5 ? c.slice(0, k) : c).replace(/[\s,;:]+$/, '') + '.'; };
+  function talkItThrough(scenes, c) {
+    const N = { t: nameOf(c.names && c.names.t, 'Yuki'), s: nameOf(c.names && c.names.s, 'Momo') };
+    const sv = c.sv, term = c.term || '';
+    const L = sv ? {
+      hook: () => N.t + ', vad är egentligen ' + term + '?', hookT: 'Ge mig en minut, så kan du förklara det själv.',
+      hwHook: N.t + ', jag kör fast på uppgiften. Var börjar man ens?', hwHookT: 'Då knäcker vi metoden tillsammans.',
+      stakes: () => 'Varför spelar ' + term + ' ens roll?', loop: 'Kör!',
+      ask: [t => t ? 'Så vad är ' + t + '?' : 'Så vad betyder det?', () => 'Okej, och sen då?', () => 'Vänta, vad betyder det?', () => 'Hur funkar det då?'],
+      react: ['Aha, det låter logiskt.', 'Okej, jag fattar.', 'Oj, det visste jag inte.'],
+      between: ['Mm.', 'Okej…', 'Japp.'],
+      predictS: 'Hmm... ge mig en sekund.', exampleS: 'Kan du visa ett exempel?',
+      recapS: 'Jag sammanfattar: ', recapT: 'Precis. Du har fattat det.', questionS: 'Lätt! Tror jag…',
+      recapCut: /^(?:snabb sammanfattning)[.:]\s*/i
+    } : {
+      hook: () => N.t + ', what ' + c.isAre(term) + ' ' + c.withA(term) + ', really?', hookT: 'Give me one minute, and you will explain it yourself.',
+      hwHook: N.t + ', I am stuck on this task. Where do I even start?', hwHookT: 'Then let us crack the method together.',
+      stakes: () => (c.isAre(term) === 'are' ? 'Why do ' : 'Why does ') + c.withA(term) + ' even matter?', loop: 'Deal.',
+      ask: [t => t ? 'So what ' + c.isAre(t) + ' ' + c.withA(t) + '?' : 'So what does that mean?', () => 'Okay, and then?', () => 'Wait, what does that mean?', () => 'How does that work?'],
+      react: ['Oh, that actually makes sense.', 'Okay, got it.', 'Huh, I did not know that.'],
+      between: ['Mm-hm.', 'Okay…', 'Right.'],
+      predictS: 'Hmm... give me a second.', exampleS: 'Can you show me an example?',
+      recapS: 'Let me sum it up: ', recapT: 'Exactly. You have got it.', questionS: 'Easy! I think…',
+      recapCut: /^(?:quick recap|so)[.:,]?\s*/i
+    };
+    // a long explanation is said in two parts, with a short "mm-hm" from the student in between
+    const teach = (txt, k) => {
+      const parts = String(txt).split(/(?<=[.!?])\s+/).filter(Boolean);
+      if (parts.length < 2 || txt.split(/\s+/).length <= 24) return [{ who: 't', text: cutLine(txt, 220) }];
+      let best = 1, bestD = 1e9, acc = 0; const total = txt.length;
+      for (let i = 1; i < parts.length; i++) { acc += parts[i - 1].length + 1; const d = Math.abs(acc - total / 2); if (d < bestD) { bestD = d; best = i; } }
+      return [{ who: 't', text: cutLine(parts.slice(0, best).join(' '), 220) }, { who: 's', text: L.between[k % L.between.length] }, { who: 't', text: cutLine(parts.slice(best).join(' '), 220) }];
+    };
+    let nc = 0;
+    scenes.forEach((sc, i) => {
+      const n = sc.narration, lines = [];
+      if (sc.type === 'hook') { lines.push({ who: 's', text: c.homework ? L.hwHook : L.hook() }, { who: 't', text: c.homework ? L.hwHookT : L.hookT }); }
+      else if (sc.type === 'stakes') { lines.push({ who: 's', text: L.stakes() }, ...teach(n, i)); }
+      else if (sc.type === 'loop') { lines.push(...teach(n, i), { who: 's', text: L.loop }); }
+      else if (sc.type === 'concept') {
+        const t = sc.screen && sc.screen.title && !/[=^]/.test(sc.screen.title) && sc.screen.title.split(/\s+/).length <= 4 ? sc.screen.title.toLowerCase() : '';
+        lines.push({ who: 's', text: L.ask[nc % L.ask.length](nc % L.ask.length === 0 ? t : '') }, ...teach(n, i));
+        if (nc % 2 === 1) lines.push({ who: 's', text: L.react[(nc >> 1) % L.react.length] });
+        nc++;
+      }
+      else if (sc.type === 'predict') { lines.push({ who: 't', text: N.s + ', ' + lcFirst(n) }, { who: 's', text: L.predictS }); }
+      else if (sc.type === 'example') { lines.push({ who: 's', text: L.exampleS }, ...teach(n, i)); }
+      else if (sc.type === 'recap') { lines.push({ who: 's', text: cutLine(L.recapS + n.replace(L.recapCut, ''), 220) }, { who: 't', text: L.recapT }); }
+      else if (sc.type === 'question') { lines.push(...teach(n, i), { who: 's', text: L.questionS }); }
+      else lines.push(...teach(n, i));
+      sc.lines = lines.filter(l => l.text);
+      sc.narration = sc.lines.map(l => l.text).join(' ');
+    });
+  }
+
   /* ---------- the writer ---------- */
   function write(text, opts) {
     opts = opts || {};
@@ -333,10 +398,7 @@
       return m ? m[1] : shortPhrase(d, max) + '…';
     };
 
-    const isAre = t => { const w = String(t).trim().split(/\s+/).pop(); return (/(?:[^su]s|ies)$/i.test(w) || (/(?:ae|ia)$/.test(w) && !/^\p{Lu}/u.test(w))) && !/(?:ss|us|is|sis)$/i.test(w) ? 'are' : 'is'; };
-    // "what a differential equation is": a thing you can count gets "a"; ideas and substances ("photosynthesis") don't
-    const COUNT = /(?:equation|function|theorem|triangle|circle|angle|cell|atom|molecule|number|fraction|polynomial|derivative|integral|vector|matrix|graph|force|reaction|bond|organism|treaty|law|rule|formula|principle|model|method|variable|ratio|sequence|series|limit|proof|machine|engine|organ|gland|planet|star|wave|current|circuit|word|clause|sentence|verb|noun|poem|novel|war|revolution|empire|state|system)$/i;
-    const withA = t => sv || !t || !/^\p{Ll}/u.test(t) || /^(?:a|an|the|this|that|your|our|their)\s/i.test(t) || isAre(t) === 'are' || !COUNT.test(String(t).trim()) ? t : (/^[aeiou]/i.test(t) ? 'an ' : 'a ') + t;
+    const isAre = IS_ARE, withA = withAFor(sv);
     const [minS, maxS, secs] = range;
     const wordBudget = Math.round(secs * 2.5);
     const fixed = 6;                                            // hook, stakes, promise, guess, recap, question
@@ -409,7 +471,7 @@
     const lowName = tName;
     const POSES_CONCEPT = ['point', 'idle', 'point', 'happy', 'point', 'idle'];
 
-    let quiz = [], deeper = null, title;
+    let quiz = [], deeper = null, title, duoTerm = tName(terms[0]);
     if (homework) {
       title = shortPhrase((sv ? 'Så löser du: ' : 'How to solve: ') + tName(terms[0]), 48);
       const nums = [...new Set((String(text).match(/\d+(?:[.,]\d+)?\s*(?:%|cm|mm|m|km|kg|g|s|h|°C|N|J|W|kr|\$)?/g) || []).map(x => x.trim()))].slice(0, 3);
@@ -454,7 +516,7 @@
       title = shortPhrase(subject ? cap1(topic) : defIdxs.size && terms[0] ? (sv ? cap1(tName(terms[0])) + ' på en minut' : cap1(tName(terms[0])) + ' in 60 seconds') : cap1(topic), 48);
       const firstLine = String(text).trim().split('\n')[0].trim();
       if (heading && heading.length <= 48) title = heading.replace(/[.:]+$/, '');
-      const hookTerm = subject || lowName(terms[0]);
+      const hookTerm = subject || lowName(terms[0]); duoTerm = hookTerm;
       scenes.push({ type: 'hook', pose: 'surprised', narration: T.hookSay(hookTerm), screen: { big: T.hookBig(hookTerm) } });
       scenes.push({ type: 'stakes', pose: 'point', narration: T.stakes(hookTerm), screen: { title: shortPhrase(titleCase(tName(terms[0])), 40) } });
       scenes.push({ type: 'loop', pose: 'idle', narration: T.loop(hookTerm, terms[1] && defs.has(terms[1].key) && terms[1].strong ? lowName(terms[1]) : ''), screen: { big: shortPhrase(sv ? 'Du kommer att kunna förklara det' : 'You will explain it', 40) } });
@@ -521,6 +583,7 @@
     }
     const net = spokenNet();                                       // nothing the voice can't read, in any line
     if (net && net.spoken) scenes.forEach(s => { s.narration = net.spoken(s.narration, sv ? 'sv' : 'en'); });
+    if (opts.duo) talkItThrough(scenes, { sv, homework, term: duoTerm, isAre, withA, names: opts.duo });
     return { title: title || cap1(topic), language: sv ? 'sv' : 'en', scenes: scenes.slice(0, 14), quiz: quiz.slice(0, 3), deeper, writer: 'built-in' };
   }
 
@@ -530,6 +593,54 @@
     return sv > en * 1.2 && sv > 4 ? 'sv' : 'en';
   }
 
-  const api = Object.freeze({ write, detect, sentences, findFormula, toLatex });
+  /* A one-character script from another writer (Chrome's built-in AI, say) becomes a conversation the same way: the
+     teacher keeps every line, the student asks and reacts around them. The student's first question is about the first
+     term the script marked on the board (*term*), else the title without "Solving", "How to" and the like. The board's
+     word marks move with their words (moveMarks). */
+  const topicOf = (title, sv) => {
+    let t = String(title || '').replace(/[?!.:]+$/, '').trim();
+    t = t.replace(sv ? /^(?:så\s+|hur\s+man\s+|vad\s+är\s+|introduktion\s+till\s+|att\s+)/i
+      : /^(?:how\s+to\s+|what\s+(?:is|are)\s+|an?\s+introduction\s+to\s+|introduction\s+to\s+|intro\s+to\s+|understanding\s+|solving\s+|using\s+|learning\s+|the\s+basics\s+of\s+)/i, '');
+    // a title is in title case and the question is a sentence: "Separable Differential Equations" -> "separable differential equations"
+    return t.split(/\s+/).map(w => /^\p{Lu}\p{Ll}+$/u.test(w) ? w.toLowerCase() : w).join(' ').trim() || (sv ? 'det här' : 'this');
+  };
+  function duoize(lec, opts) {
+    if (!lec || !Array.isArray(lec.scenes) || !lec.scenes.length) return lec;
+    if (lec.scenes.some(s => Array.isArray(s.lines) && s.lines.length)) return lec;
+    opts = opts || {};
+    const sv = /^sv\b/i.test(String(lec.language || ''));
+    let term = '';
+    for (const s of lec.scenes) {
+      const m = ((s.screen && s.screen.items) || []).map(x => String(x).match(/\*([^*]{2,60})\*/)).find(Boolean);
+      if (m) { term = m[1].trim(); break; }
+    }
+    if (!term) term = topicOf(lec.title, sv);
+    const before = lec.scenes.map(s => s.narration);
+    talkItThrough(lec.scenes, { sv, homework: opts.mode === 'homework', term, isAre: IS_ARE, withA: withAFor(sv), names: opts.duo });
+    lec.scenes.forEach((s, i) => moveMarks(s, before[i]));
+    return lec;
+  }
+  /* The board's word marks counted the one-character narration: they move to the same words in the conversation. Only
+     lines made from the narration count (the teacher's, and the student's summary in the recap), not her questions. */
+  function moveMarks(sc, oldNarr) {
+    const rv = sc.screen && sc.screen.reveal; if (!Array.isArray(rv)) return;
+    const norm = w => w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+    const ow = String(oldNarr || '').trim().split(/\s+/).filter(Boolean).map(norm), have = new Set(ow);
+    const nw = [], made = [];
+    sc.lines.forEach(l => {
+      const ws = String(l.text).trim().split(/\s+/).filter(Boolean).map(norm);
+      const mine = ws.filter(w => w && have.has(w)).length >= Math.max(1, ws.length * 0.4);
+      ws.forEach(w => { nw.push(w); made.push(mine); });
+    });
+    const map = new Array(ow.length).fill(-1); let j = 0;
+    for (let i = 0; i < ow.length; i++) {
+      let k = j; while (k < nw.length && !(made[k] && nw[k] === ow[i])) k++;
+      if (k < nw.length) { map[i] = k; j = k + 1; }
+    }
+    for (let i = ow.length - 1, next = Math.max(0, nw.length - 1); i >= 0; i--) { if (map[i] < 0) map[i] = next; else next = map[i]; }   // a word that was cut: the next one kept
+    sc.screen.reveal = rv.map(x => Number.isInteger(x) && ow.length ? map[Math.min(Math.max(0, x), ow.length - 1)] : null);
+  }
+
+  const api = Object.freeze({ write, detect, sentences, findFormula, toLatex, duoize });
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.DSLWriter = api;
 })(typeof self !== 'undefined' ? self : this);
