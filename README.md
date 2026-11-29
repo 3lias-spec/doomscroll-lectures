@@ -4,13 +4,13 @@ Paste a textbook passage or your homework and get a short TikTok-style explainer
 
 **Open the app: https://3lias-spec.github.io/doomscroll-lectures/**
 
-It's free and needs no account. Everything runs in your browser: nothing you paste, upload or record is sent anywhere, unless you sign in to OpenRouter or connect Groq to write your scripts (see below). Then the text you paste goes to that service.
+It's free and needs no account. Everything runs in your browser: nothing you paste, upload or record is sent anywhere, unless you sign in to OpenRouter or connect Groq to write your scripts, or connect ElevenLabs for real voices (see below). Then the text goes to that service.
 
 ## Use it on your own computer
 1. Click **Code → Download ZIP** at the top of this page and unzip it.
 2. Double-click `index.html`.
 
-It works offline after that (except OpenRouter and Groq, which are online).
+It works offline after that (except OpenRouter, Groq and real voices, which are online).
 
 ## What you need
 - A recent Chrome or Edge on a computer. Firefox, Safari and phones haven't been tested.
@@ -35,6 +35,14 @@ Without one, the app's built-in writer builds the script from your own sentences
 
 When several are set up, the first one in the list writes. If it can't (no internet, the free limit is used up), the next one takes over, and the app says why.
 
+## Real voices: connect ElevenLabs (optional)
+The built-in voices run in your browser for free. For voices that sound like real people, paste your own ElevenLabs API key in **Settings → Real voices**. ElevenLabs' Eleven v4 voices are among the most natural in blind listening tests (Artificial Analysis Speech Arena). Each scene is voiced as one conversation, so Yuki and Momo really answer each other, and the captions stay on every word.
+- **ElevenLabs' rules:** accounts are for people 18 and older. The free plan has about 10,000 characters a month (roughly ten one-minute videos) for non-commercial use, with credit to ElevenLabs, which the app adds to your videos. Paid plans start at $6 a month and allow commercial use.
+- **Making a key:** elevenlabs.io → Developers → API keys. Allow only *Text to Speech* and *Voices: Read* (and *User: Read* to see your characters left in the app).
+- **Costs:** nothing is voiced until you press Play, *Voice this lecture* or Export, and the app shows how many characters a lecture uses. Voiced scenes are kept in your browser, so replays, exports and small edits don't cost them again.
+- **Privacy:** the lecture's words go to ElevenLabs when you voice it. Your key stays in your browser and is only sent to ElevenLabs. In the downloaded copy, the same caution as for Groq applies.
+- **Voices:** pick each character's voice in the Voice studio (type *Real voices*). For anime-style voices, design them in ElevenLabs' Voice Design and name them after your characters: the app picks voices named Yuki and Momo by itself. Never copy a real person's voice without permission.
+
 ## Credits
 - The two built-in characters, Yuki and Momo, are drawn by sutemo ([“Female Character Sprite for Visual Novel”](https://sutemo.itch.io/female-character), free for personal and commercial projects), with small marks added. Videos that show them end with a one-line credit to the artist. Please keep it if you post them. Under **Your characters** you can switch to one character, rename them, pick the student's voice or upload your own pictures.
-- Voices: Kokoro-82M (Apache-2.0). Voice cloning: Chatterbox Turbo by Resemble AI (MIT). The AI writer: Qwen3.5 by Alibaba's Qwen team (Apache-2.0; downloaded from Hugging Face, not stored here), run with Transformers.js (Apache-2.0) and ONNX Runtime Web (MIT). OpenRouter and Groq: online AI models, only with your own account or key. Graphs are drawn by the app's own code. Every bundled component and its licence is listed in [LICENSES.txt](LICENSES.txt).
+- Voices: Kokoro-82M (Apache-2.0). Voice cloning: Chatterbox Turbo by Resemble AI (MIT). The AI writer: Qwen3.5 by Alibaba's Qwen team (Apache-2.0; downloaded from Hugging Face, not stored here), run with Transformers.js (Apache-2.0) and ONNX Runtime Web (MIT). OpenRouter and Groq: online AI models, only with your own account or key. Real voices: ElevenLabs, only with your own account and key. Graphs are drawn by the app's own code. Every bundled component and its licence is listed in [LICENSES.txt](LICENSES.txt).

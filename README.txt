@@ -3,7 +3,7 @@ Doomscroll Lectures (stand-alone website)
 
 This folder is the whole app. It runs in the browser and needs no server code: voices, cloned voices, background
 removal and video export all run on the visitor's own device. Scripts too, unless you sign in to OpenRouter or connect
-Groq (see below).
+Groq, and voices too, unless you connect ElevenLabs for real voices (see below).
 
 Put it online (free)
 - GitHub Pages: create a public repository, upload everything in this folder (keep the folders), then
@@ -16,6 +16,27 @@ Two characters, like the anime explainer shorts
   (the student's have a pink outline), and whoever talks is drawn in front. Every script writer writes the
   conversation; a script written for one character gets the student's questions added. Under "Your characters" you can
   switch to one character, rename both, upload your own pictures for each and pick the student's voice.
+
+Real voices (optional): ElevenLabs, with your own account
+- The built-in voices run on your device for free. For voices that sound like real people, connect ElevenLabs:
+  Settings -> Real voices -> paste your own ElevenLabs API key. ElevenLabs' Eleven v4 voices are among the most
+  natural in blind listening tests (Artificial Analysis Speech Arena, late 2026). Each conversation scene is voiced as
+  one conversation, so Yuki and Momo really answer each other, and the captions stay in time with every word.
+- ElevenLabs' rules, not the app's: accounts are for people 18 and older. The free plan gives about 10,000 characters a
+  month (roughly ten one-minute videos) for non-commercial use, with credit to ElevenLabs (the app puts "AI voices:
+  ElevenLabs" on the end card and in the file). Paid plans start at $6 a month and allow commercial use. Never copy a
+  real person's voice without their permission.
+- Make the key at elevenlabs.io -> Developers -> API keys. Allow only "Text to Speech" and "Voices: Read" (add "User:
+  Read" to see your characters left in the app), and set a monthly limit for the key if you like.
+- Nothing is voiced until you press Play, "Voice this lecture" or Export, and the app shows how many characters a
+  lecture will use. Every voiced scene is kept in your browser, so playing or exporting again, or changing one line,
+  costs nothing more than the scenes that changed. When you voice a lecture, its words are sent to ElevenLabs. Your key
+  stays in your browser and only ever goes to ElevenLabs. "Forget my key" removes it. As with Groq, when the app is
+  opened from this folder other files you open in the browser may be able to see the key: use the website, or open only
+  files you trust.
+- Pick each character's voice in the Voice studio (voice type "Real voices"). For anime-style voices, design them in
+  ElevenLabs' Voice Design and name them after your characters (for example Yuki and Momo): the app picks voices with
+  those names by itself.
 
 Run it on your own computer
 - Unzip the folder and double-click index.html. Chrome or Edge work best. Nothing needs to be installed and it
