@@ -1,0 +1,16 @@
+{
+  "name": "doomscroll-voices",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Keeps the Speechify key for Doomscroll Lectures' built-in real voices, with a daily allowance per person.",
+  "type": "module",
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "dev": "wrangler dev",
+    "test": "node --test test/*.test.mjs"
+  },
+  "devDependencies": {
+    "miniflare": "4.20260730.0",
+    "wrangler": "4.169.1"
+  }
+}

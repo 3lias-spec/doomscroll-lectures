@@ -3,7 +3,7 @@ Doomscroll Lectures (stand-alone website)
 
 This folder is the whole app. It runs in the browser and needs no server code: voices, cloned voices, background
 removal and video export all run on the visitor's own device. Scripts too, unless you sign in to OpenRouter or connect
-Groq, and voices too, unless you connect ElevenLabs for real voices (see below).
+Groq, and voices too, apart from real voices (see below).
 
 Put it online (free)
 - GitHub Pages: create a public repository, upload everything in this folder (keep the folders), then
@@ -17,9 +17,14 @@ Two characters, like the anime explainer shorts
   conversation; a script written for one character gets the student's questions added. Under "Your characters" you can
   switch to one character, rename both, upload your own pictures for each and pick the student's voice.
 
-Real voices (optional): ElevenLabs, with your own account
-- The built-in voices run on your device for free. For voices that sound like real people, connect ElevenLabs:
-  Settings -> Real voices -> paste your own ElevenLabs API key. ElevenLabs' Eleven v4 voices are among the most
+Real voices (built in): not set up in this copy
+- Real voices need the app's voice server (the voice-server folder of the repository, a small Cloudflare Worker that
+  keeps the owner's Speechify key). How to set it up is in voice-server/README.md. Until then the app uses its built-in
+  AI voice.
+
+Your own ElevenLabs account (optional)
+- Instead, you can use ElevenLabs with your own account: Settings -> Your own ElevenLabs account -> paste your own
+  ElevenLabs API key. ElevenLabs' Eleven v4 voices are among the most
   natural in blind listening tests (Artificial Analysis Speech Arena, late 2026). Each conversation scene is voiced as
   one conversation, so Yuki and Momo really answer each other, and the captions stay in time with every word.
 - ElevenLabs' rules, not the app's: accounts are for people 18 and older. The free plan gives about 10,000 characters a
@@ -34,7 +39,7 @@ Real voices (optional): ElevenLabs, with your own account
   stays in your browser and only ever goes to ElevenLabs. "Forget my key" removes it. As with Groq, when the app is
   opened from this folder other files you open in the browser may be able to see the key: use the website, or open only
   files you trust.
-- Pick each character's voice in the Voice studio (voice type "Real voices"). For anime-style voices, design them in
+- Pick each character's voice in the Voice studio (voice type "ElevenLabs"). For anime-style voices, design them in
   ElevenLabs' Voice Design and name them after your characters (for example Yuki and Momo): the app picks voices with
   those names by itself.
 

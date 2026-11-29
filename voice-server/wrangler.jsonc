@@ -1,0 +1,26 @@
+// Doomscroll Lectures voice server, for Cloudflare Workers (the free plan is enough).
+// The Speechify key is NOT in this file. The "Deploy to Cloudflare" button asks for it (it is listed in
+// .dev.vars.example) and Cloudflare keeps it as an encrypted secret named SPEECHIFY_API_KEY.
+// The settings under "vars" are used on every deploy: change them here (in your copy on GitHub).
+//   ALLOWED_ORIGINS         the app's web address (add ", null" to let the app opened from a downloaded folder use it too)
+//   DAILY_CHARS_PER_PERSON  characters each person may voice per day (a one-minute video is about 1,300)
+//   DAILY_CHARS_TOTAL       characters everyone together may voice per day (Speechify's free plan: 500,000 a month)
+//   MAX_CHARS_PER_REQUEST   the longest line voiced in one request
+//   VOICES                  "id:Name:gender" for each voice the app may use; the first is the teacher's, the second the student's
+{
+  "name": "doomscroll-voices",
+  "main": "src/index.js",
+  "compatibility_date": "2026-07-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "durable_objects": { "bindings": [{ "name": "ALLOWANCE", "class_name": "Allowance" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Allowance"] }],
+  "vars": {
+    "ALLOWED_ORIGINS": "https://3lias-spec.github.io",
+    "DAILY_CHARS_PER_PERSON": "4000",
+    "DAILY_CHARS_TOTAL": "15000",
+    "MAX_CHARS_PER_REQUEST": "800",
+    "VOICES": "sabrina:Sabrina:female, harper_32:Harper:female, imogen_32:Imogen:female"
+  }
+}

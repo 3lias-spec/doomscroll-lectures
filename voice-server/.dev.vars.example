@@ -1,0 +1,3 @@
+# Your Speechify API key (from platform.speechify.ai, API keys). The Deploy to Cloudflare button asks for it
+# and stores it as an encrypted secret. Never put a real key in this file or in any file you commit.
+SPEECHIFY_API_KEY=
