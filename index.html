@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Doomscroll Lectures</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ffd23f'/%3E%3Ccircle cx='32' cy='38' r='18' fill='%232ec4b6'/%3E%3Ccircle cx='25' cy='34' r='4' fill='%23fff'/%3E%3Ccircle cx='39' cy='34' r='4' fill='%23fff'/%3E%3Cpath d='M32 8l18 7-18 7-18-7z' fill='%2316181d'/%3E%3C/svg%3E">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'sha256-DtZBNXvUerhHJnBV8uzwu7lKea9kF5o+dIngWKQfWEw=' 'sha256-eNfhRuAlVtdZz9gf/bCWp/VKJZTNHQmghvNsWvGDU0E=' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co https://api.groq.com https://openrouter.ai https://api.elevenlabs.io; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'sha256-DtZBNXvUerhHJnBV8uzwu7lKea9kF5o+dIngWKQfWEw=' 'sha256-Ne0oaz/R5OjTrxH/MdN85Y4ORy0oyLgukAAeiN3Vjqo=' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co https://api.groq.com https://openrouter.ai https://api.elevenlabs.io https://en.wikipedia.org https://sv.wikipedia.org https://de.wikipedia.org https://fr.wikipedia.org https://es.wikipedia.org https://it.wikipedia.org https://nl.wikipedia.org https://da.wikipedia.org https://no.wikipedia.org https://fi.wikipedia.org https://pl.wikipedia.org https://pt.wikipedia.org https://commons.wikimedia.org https://upload.wikimedia.org; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="dsl-voice-server" content="">
 <script>
@@ -17,6 +17,7 @@
 <script src="engine/character-art-2.js"></script>
 <script src="engine/g2p.js"></script>
 <script src="engine/plot.js"></script>
+<script src="engine/pictures.js"></script>
 <script src="engine/cutout.js"></script>
 <script src="engine/writer.js"></script>
 <script src="engine/aiprompt.js"></script>
@@ -312,6 +313,11 @@ footer{max-width:1240px;margin:0 auto;padding:0 20px 28px;color:var(--muted);fon
     <label class="check"><input type="checkbox" id="hideGame"> Hide XP, level and goal</label>
     <div><h3>Video theme</h3><p class="hint">A new theme unlocks every 100 XP.</p><div class="themes" id="themes"></div></div>
     <div class="model col" style="gap:8px">
+      <h3>Pictures</h3>
+      <label class="check"><input type="checkbox" id="picsOn" checked> Show real pictures in history videos: paintings, maps, documents, portraits and photos from Wikipedia's picture library (Wikimedia Commons), public domain only</label>
+      <p class="hint">Wars and other violent topics only get paintings, maps, documents and portraits, never photos, and anything gory is left out. To find a picture, the app sends Wikipedia only the names it looks up (like "Storming of the Bastille"), never your text. Pictures need the internet while a video is made; then they are kept with the video in this browser.</p>
+    </div>
+    <div class="model col" style="gap:8px">
       <h3>Script writer</h3>
       <label class="field">Script writer<select id="writerSel"><option value="auto">The best one that's set up: OpenRouter, Groq, the AI writer on this computer, then the built-in writer</option><option value="builtin">Only the built-in writer (instant, plainer scripts)</option></select></label>
       <p class="hint"><strong>OpenRouter</strong> (online, sign in once, free AI models, 18 and older) <span class="pill" id="orPill">Not signed in</span></p>
@@ -361,7 +367,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 20px 28px;color:var(--muted);fon
       <label class="check"><input type="checkbox" id="gentle"> Go easy on this computer: use one voice worker, so games and other apps stay smooth. Voices take longer.</label>
       <label class="check"><input type="checkbox" id="gpuUse" checked> Use the graphics card for cloned voices when it is faster (never while the page is hidden or "Go easy" is on).</label>
     </div>
-    <p class="hint" id="aboutLine">Doomscroll Lectures. Everything runs in your browser. Nothing you paste, upload or record is sent anywhere, unless you connect Groq or sign in to OpenRouter in Settings to write your scripts (then the text you paste goes there) or ElevenLabs for voices (then the words of the lectures you voice go to ElevenLabs). Voices by Kokoro (Apache-2.0); cloned voices use Chatterbox Turbo (Resemble AI, MIT); both run on ONNX Runtime (Microsoft, MIT). <a href="#" id="licLink">Licences</a></p>
+    <p class="hint" id="aboutLine">Doomscroll Lectures. Everything runs in your browser. Nothing you paste, upload or record is sent anywhere, unless you connect Groq or sign in to OpenRouter in Settings to write your scripts (then the text you paste goes there) or ElevenLabs for voices (then the words of the lectures you voice go to ElevenLabs). For the pictures in history videos, only the names looked up go to Wikipedia. Pictures from Wikimedia Commons (public domain). Voices by Kokoro (Apache-2.0); cloned voices use Chatterbox Turbo (Resemble AI, MIT); both run on ONNX Runtime (Microsoft, MIT). <a href="#" id="licLink">Licences</a></p>
     <div class="row"><button class="btn small" id="wipeBtn" type="button">Delete all my data</button><span class="grow"></span><button class="btn ink" id="closeSettings" type="button">Close</button></div>
   </div>
 </dialog>
@@ -758,6 +764,7 @@ function loadLecture(lec) {
   stopPlayback(true); offerSaveAgain(null);
   P.lec = lec; P.idx = 0; P.mode = 'idle'; P.watched = new Set(); P.lastReveal = -1; P.credit = null;
   P.durs = lec.scenes.map(s => estDur(s));
+  PIC.warm(lec, 0).catch(() => {});
   setStatus('#playStatus', '"' + lec.title + '" is ready. Press Play.');
   renderQuizLocked(); renderVoPanel(); autoVoice();
 }
@@ -793,6 +800,7 @@ let speechRun = 0;
 async function playFrom(i) {
   if (P.exporting) return;
   stopPlayback(true);
+  await Promise.race([PIC.warm(P.lec, i).catch(() => {}), sleep(1500)]);          // the first pictures, decoded
   const run = ++speechRun;
   const prof = playVoice();
   P.durs = P.lec.scenes.map(s => estDur(s)); P.wordsBy = null; P.turnsBy = null; P.sceneT = null; P.lineNow = null;
@@ -1088,6 +1096,14 @@ function drawBoard(now, s, p) {
   g.fillStyle = th.board; rr(X, Y, BW, BH, 40); g.fill(); g.restore();
   g.fillStyle = th.margin; g.fillRect(X + 70, Y + 24, 4, BH - 48);
   const sc = s.screen || {};
+  if (P.picAhead !== P.idx + ':' + P.lec.id) { P.picAhead = P.idx + ':' + P.lec.id; PIC.warm(P.lec, P.idx).catch(() => {}); }    // this scene's picture and the next
+  const pic = picOf(sc);
+  if (pic) {
+    const rects = drawPicture(now, s, p, pic, X, Y, BW, BH), still = P.mode === 'idle' || P.mode === 'ended';
+    if (!still && P.lastReveal < 1) { if (now - PS.pointAt > 1500) { PS.pointAt = now; P.pointUntil = now + 1400; P.pointTarget = rects[0]; } P.lastReveal = 1; }
+    if (s.pose === 'point' && !P.pointTarget) P.pointTarget = rects[0];
+    return rects;
+  }
   const ink = th.boardInk, light = lightBoard(th), cardFill = light ? '#16181d' : 'rgba(255,255,255,.08)', cardInk = light ? '#ffffff' : th.boardInk;
   const els = boardElems(sc), n = els.length;
   // when each line appears: at its marked word, else spread over the scene; fade = how far into appearing it is
@@ -1266,6 +1282,105 @@ function drawBoard(now, s, p) {
   }
   if (s.pose === 'point' && !P.pointTarget) P.pointTarget = rects[rects.length - 1] || null;
   return rects;
+}
+/* ---- real pictures: kept in this browser (IndexedDB), decoded a scene or two ahead, a few at a time ---- */
+const picsOn = () => S.pics !== false && !!self.DSLPictures;
+const PIC = (() => {
+  const blobs = new Map(), decoded = new Map(), pending = new Map(), MAXDEC = 6, MAXSIDE = 1120;
+  const fileOf = s => s && s.screen && s.screen.pic && typeof s.screen.pic === 'object' && typeof s.screen.pic.file === 'string' ? s.screen.pic.file : '';
+  async function load(file) {
+    if (!file) return null;
+    if (blobs.has(file)) return blobs.get(file);
+    let b = null; try { b = await idb.get('pic:' + file); } catch (e) { b = null; }
+    b = b instanceof Blob ? b : null; blobs.set(file, b); return b;
+  }
+  const prepare = lec => Promise.all([...new Set(((lec && lec.scenes) || []).map(fileOf).filter(Boolean))].map(load));
+  function decode(file) {
+    if (decoded.has(file)) return Promise.resolve(decoded.get(file));
+    if (pending.has(file)) return pending.get(file);
+    const pr = (async () => {
+      const b = await load(file); if (!b) return null;
+      let bm = await createImageBitmap(b);
+      const k = Math.min(1, MAXSIDE / Math.max(bm.width, bm.height));
+      if (k < 0.98) { try { const sm = await createImageBitmap(bm, { resizeWidth: Math.max(1, Math.round(bm.width * k)), resizeHeight: Math.max(1, Math.round(bm.height * k)), resizeQuality: 'high' }); bm.close(); bm = sm; } catch (e) { /* kept at full size */ } }
+      const small = document.createElement('canvas'); small.width = 48; small.height = Math.max(1, Math.round(48 * bm.height / bm.width));
+      const sg = small.getContext('2d'); sg.imageSmoothingQuality = 'high'; sg.drawImage(bm, 0, 0, small.width, small.height);
+      const e = { bm, small, at: performance.now() };
+      decoded.set(file, e);
+      if (decoded.size > MAXDEC) { const old = [...decoded.entries()].filter(([f]) => f !== file).sort((a, c) => a[1].at - c[1].at)[0]; if (old) { try { old[1].bm.close(); } catch (er) { /* already gone */ } decoded.delete(old[0]); } }
+      return e;
+    })().catch(() => { blobs.set(file, null); return null; }).finally(() => pending.delete(file));
+    pending.set(file, pr); return pr;
+  }
+  return {
+    fileOf, load, prepare,
+    has: file => !!blobs.get(file),
+    get(file) { const e = decoded.get(file); if (e) { e.at = performance.now(); return e; } decode(file); return null; },
+    async warm(lec, i) { if (!lec) return; await prepare(lec); await Promise.all([i, i + 1].map(k => fileOf(lec.scenes[k])).filter(Boolean).map(decode)); },
+    async keep(file, blob) { blobs.set(file, blob); decoded.delete(file); await idb.set('pic:' + file, blob); return true; },
+    async gc() {                                                         // pictures no kept video shows any more
+      try {
+        const used = new Set(S.lectures.flatMap(l => (l.scenes || []).map(fileOf)).filter(Boolean));
+        const keys = await idbTx('audio', 'readonly', st => st.getAllKeys(IDBKeyRange.bound('pic:', 'pic:\uffff')));
+        for (const k of keys || []) { const f = String(k).slice(4); if (!used.has(f)) { await idb.del(k); blobs.delete(f); decoded.delete(f); } }
+      } catch (e) { /* tidied next time */ }
+    }
+  };
+})();
+$('#picsOn').checked = S.pics !== false;
+$('#picsOn').addEventListener('change', e => { S.pics = e.target.checked; save(); });
+const picOf = sc => { const p = sc && sc.pic; return S.pics !== false && p && typeof p === 'object' && PIC.has(p.file) ? p : null; };
+/* the credit for a video's pictures, on its end card and in the file */
+function picCredit() {
+  const ps = ((P.lec && P.lec.scenes) || []).map(s => picOf(s.screen)).filter(Boolean); if (!ps.length) return '';
+  const lic = [...new Set(ps.map(p => p.lic === 'CC0' ? 'CC0' : 'public domain'))].join(', ');
+  return 'Pictures: Wikimedia Commons (' + lic + ')';
+}
+/* A scene's real picture fills the bubble: a slow documentary zoom and pan, the scene's heading as its caption and the
+   picture's credit under it. A map, a document or a picture of a very different shape is shown whole, on a blurred copy
+   of itself; a portrait keeps the face in view. */
+function drawPicture(now, s, p, pic, X, Y, BW, BH) {
+  const sc = s.screen || {}, ax = X + 20, ay = Y + 20, aw = BW - 40, ah = BH - 40;
+  const still = P.mode === 'idle' || P.mode === 'ended', t = still ? 0 : clamp(p, 0, 1);
+  const secs = P.sceneT != null ? P.sceneT : p * ((P.durs && P.durs[P.idx]) || 5), fade = still ? 1 : ease(secs / 0.6);
+  const e = PIC.get(pic.file);
+  g.save(); rr(ax, ay, aw, ah, 30); g.clip();
+  g.fillStyle = '#101218'; g.fillRect(ax, ay, aw, ah);
+  if (e) {
+    const iw = e.bm.width, ih = e.bm.height, cover = Math.max(aw / iw, ah / ih), contain = Math.min(aw / iw, ah / ih);
+    const flat = pic.kind === 'map' || pic.kind === 'document', whole = 1 - contain / cover > (flat ? 0.1 : 0.3);
+    const zoom = 1 + (flat ? 0.04 : 0.08) * t, dir = P.idx % 2 ? 1 : -1;
+    g.globalAlpha = fade; g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    if (whole) {
+      const bs = cover * 1.15; g.drawImage(e.small, ax + (aw - iw * bs) / 2, ay + (ah - ih * bs) / 2, iw * bs, ih * bs);
+      g.fillStyle = 'rgba(10,12,18,.45)'; g.fillRect(ax, ay, aw, ah);
+    }
+    const k = (whole ? contain * 0.94 : cover) * zoom, dw = iw * k, dh = ih * k;
+    let dx = ax + (aw - dw) / 2 + dir * (whole ? aw * 0.015 : Math.max(0, dw - aw) * 0.5) * (t - 0.5);
+    let dy = whole ? ay + (ah - dh) / 2 - ah * 0.03 : ay + (ah - dh) * (pic.kind === 'portrait' || ih > iw * 1.15 ? 0.3 : 0.5);
+    if (!whole) { dx = clamp(dx, ax + aw - dw, ax); dy = clamp(dy, ay + ah - dh, ay); }
+    g.drawImage(e.bm, dx, dy, dw, dh);
+    g.globalAlpha = 1;
+  }
+  // the caption on a dark fade: the scene's heading, what the picture shows (its article, unless the heading says it
+  // already) and who made it
+  const head = sc.title || sc.big || pic.page || '', cr = self.DSLPictures ? self.DSLPictures.creditOf(pic) : 'Wikimedia Commons';
+  const nk = x => String(x || '').toLowerCase().replace(/^(?:the|a|an)\s+/, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const what = pic.page && nk(head) && !nk(head).includes(nk(pic.page)) && !nk(pic.page).includes(nk(head)) ? pic.page : '';
+  let fs = 60, lines = head ? layoutRich(head, aw - 80, '800 ' + fs + 'px ' + F.d) : [];
+  while (lines.length > 2 && fs > 40) { fs -= 4; lines = layoutRich(head, aw - 80, '800 ' + fs + 'px ' + F.d); }
+  lines = lines.slice(0, 3);
+  const extra = what ? 42 : 0, lh = Math.round(fs * 1.12), ch = lines.length * lh + 120 + extra, gy = ay + ah - ch - 50;
+  const gr = g.createLinearGradient(0, gy, 0, ay + ah); gr.addColorStop(0, 'rgba(8,10,16,0)'); gr.addColorStop(0.4, 'rgba(8,10,16,.6)'); gr.addColorStop(1, 'rgba(8,10,16,.88)');
+  g.fillStyle = gr; g.fillRect(ax, gy, aw, ay + ah - gy);
+  g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 10; g.textBaseline = 'alphabetic';
+  if (lines.length) drawRich(lines, ax + 40, ay + ah - 92 - extra - (lines.length - 1) * lh, lh, '800 ' + fs + 'px ' + F.d, '#ffffff', 'left', 1);
+  const fitText = (t, w) => { let c = t; while (g.measureText(c).width > w && c.length > 8) c = c.slice(0, -2); return c === t ? t : c.trim() + '…'; };
+  if (what) { g.font = '700 30px ' + F.b; g.fillStyle = '#ffd23f'; g.fillText(fitText(what, aw - 80), ax + 40, ay + ah - 84); }
+  g.font = '600 26px ' + F.b; g.fillStyle = 'rgba(255,255,255,.82)';
+  g.fillText(fitText(cr, aw - 80), ax + 40, ay + ah - 38);
+  g.shadowBlur = 0; g.restore();
+  return [{ x: ax, y: ay, w: aw, h: ah }];
 }
 function plainTex(t) {
   return String(t).replace(/\\Rightarrow/g, '⇒').replace(/\\times/g, '×').replace(/\\cdot/g, '·').replace(/\\sqrt\{([^}]*)\}/g, '√($1)').replace(/\\frac\{([^}]*)\}\{([^}]*)\}/g, '($1)/($2)')
@@ -1539,6 +1654,8 @@ function drawEnd(now) {
   if (cr.kind === 'builtin' || cr.kind === 'clone' || cr.kind === 'online' || cr.kind === 'cloud') { g.font = '700 30px ' + F.b; g.fillStyle = 'rgba(255,255,255,.55)'; g.fillText(cr.kind === 'online' ? 'AI voices: ElevenLabs' : cr.kind === 'cloud' ? 'AI voices: Speechify' : 'Narrated with an AI voice', W / 2, 820); }
   const art = artCredit();
   if (art) { g.font = '700 26px ' + F.b; g.fillStyle = 'rgba(255,255,255,.45)'; g.fillText(art, W / 2, 872); }
+  const pc = picCredit();
+  if (pc) { g.font = '700 26px ' + F.b; g.fillStyle = 'rgba(255,255,255,.45)'; g.fillText(pc, W / 2, art ? 914 : 872); }
   g.textAlign = 'left'; g.globalAlpha = 1;
 }
 /* the artists of the built-in pictures this video shows (a viewer's own pictures need no credit here) */
@@ -1695,6 +1812,7 @@ function cleanScreen(sc) {
     graph: cleanStr(sc.graph, 200) || undefined
   };
   cleanVisuals(sc, out, bm);
+  const pic = cleanPic(sc.pic);
   if (Array.isArray(sc.order) && sc.order.length && sc.order.length <= 12 && sc.order.every(k => typeof k === 'string' && /^(?:f[0-2]|t|i[0-3]|g|d[01]|s|l|c|b|p|q)$/.test(k))) {
     const rv = Array.isArray(sc.reveal) ? sc.reveal : null, keep = [];
     sc.order.forEach((k, i) => { if (hasLine(out, k) && !keep.some(x => x.k === k)) keep.push({ k, r: rv && Number.isInteger(rv[i]) && rv[i] >= 0 && rv[i] < 400 ? rv[i] : null }); });
@@ -1706,7 +1824,20 @@ function cleanScreen(sc) {
     const first = out.order ? (out.order.map(k => bigs.find(b => b[1] === k)).find(Boolean) || bigs[0]) : bigs[0];
     bigs.forEach(b => { if (b !== first) dropBoardLine(out, b[0], b[1]); });
   }
+  if (pic && !out.formulas && !out.graph && !out.chart) out.pic = pic;     // a picture never covers equations or a chart
   return out;
+}
+/* a scene's real picture (engine/pictures.js): before the look-up, the title of the Wikipedia article to look up; after
+   it, what was found: the file (kept in this browser), its article, artist, year, licence (public domain or CC0 only),
+   kind and size */
+const PIC_KINDS = ['map', 'document', 'portrait', 'painting', 'photo', 'picture'];
+function cleanPic(v) {
+  if (typeof v === 'string') { const q = self.DSLAiPrompt && self.DSLAiPrompt.pictureQuery ? self.DSLAiPrompt.pictureQuery(v) : cleanStr(v, 100); return q || undefined; }
+  if (!v || typeof v !== 'object' || typeof v.file !== 'string') return undefined;
+  const file = cleanStr(v.file, 240), lic = v.lic === 'CC0' || v.lic === 'Public domain' ? v.lic : '';
+  if (!lic || !/^[^\/\\#<>[\]|{}?]+\.(?:jpe?g|png|gif|svg|tiff?|webp|pdf|djvu)$/i.test(file)) return undefined;
+  const n = x => Number.isInteger(x) && x > 0 && x <= 20000 ? x : 0;
+  return { q: cleanStr(v.q, 100), file, page: cleanStr(v.page, 120), by: cleanStr(v.by, 60), lic, when: cleanStr(v.when, 12), kind: PIC_KINDS.includes(v.kind) ? v.kind : 'picture', w: n(v.w), h: n(v.h) };
 }
 /* a conversation scene's lines, in order: who says it (the teacher "t" or the student "s") and what they say; the
    scene's narration is all of them together, so the board's marked words and the captions count over the whole scene */
@@ -1727,6 +1858,7 @@ function validate(o) {
       screen: cleanScreen(s && s.screen)
     };
     if (lines) out.lines = lines;
+    if (out.type === 'recap') delete out.screen.pic;
     return out;
   }).filter(s => s.narration);
   if (scenes.length < 3) throw new Error('The script was too short to make a video. Paste a longer passage and try again.');
@@ -1770,7 +1902,7 @@ async function generate(focusLec) {
   const mode = focusLec ? (focusLec.mode || 'explain') : document.querySelector('input[name=mode]:checked').value;
   // a follow-up video ("Go deeper") is about one idea, so it is a summary even when whole-text videos are chosen
   const lenNow = focusLec && !focusLec.nextPart && isWhole($('#len').value) ? 'long' : $('#len').value;
-  const opts = { len: lenNow, level: $('#level').options[$('#level').selectedIndex].text + ' (' + $('#level').value + ')', tone: $('#tone').value, mode, focus: focusLec && focusLec.deeper ? focusLec.deeper.focus : '', photoCount: focusLec ? 0 : photos.length };
+  const opts = { len: lenNow, level: $('#level').options[$('#level').selectedIndex].text + ' (' + $('#level').value + ')', tone: $('#tone').value, mode, focus: focusLec && focusLec.deeper ? focusLec.deeper.focus : '', photoCount: focusLec ? 0 : photos.length, pictures: picsOn() };
   // two characters: the writers get their names and write who says what ("T:" / "S:" lines); a follow-up keeps its lecture's names
   opts.duo = duoOn() ? (focusLec && focusLec.cast ? Object.assign({}, focusLec.cast) : castNow()) : null;
   // Whole text: a text too long for one video is split into videos in order (engine/aiprompt.js), each covering its part
@@ -1835,19 +1967,68 @@ async function generate(focusLec) {
     if (opts.duo && isDuo(lec)) lec.cast = Object.assign({}, opts.duo);
     lec.source = self.DSLAiPrompt ? self.DSLAiPrompt.fit(trimmed, self.DSLAiPrompt.BUDGET.saved) : trimmed.slice(0, 4000); lec.created = Date.now(); lec.mode = mode;
     if (part) lec.series = { sid: part.sid, i: part.i, n: part.n, titles: part.titles, len: opts.len };
+    const picNote = await addPictures(lec, trimmed, opts, say);
     S.lectures.unshift(lec); S.lectures = S.lectures.slice(0, 40); save();
+    PIC.gc();
     renderLibrary();
     $('#genFill').style.width = '100%';
     if (P.exporting) { say('Done: "' + lec.title + '" is in your library. Open it after the export finishes.'); return; }
     loadLecture(lec);
     const note = window.app.llm.aiwNote ? window.app.llm.aiwNote() : '';
-    say('Done: "' + lec.title + '". Press Play.' + (note ? ' (' + note + ')' : ''));
+    say('Done: "' + lec.title + '". Press Play.' + (note ? ' (' + note + ')' : '') + picNote);
     setStatus('#playStatus', '"' + lec.title + '" is ready. Press Play.');
     $('.phone').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
   } catch (e) {
     const msg = e instanceof SyntaxError ? 'The script came back garbled. Try again.' : String((e && e.message) || 'Something went wrong. Try again.');
     say(msg, true);
   } finally { generating = false; btns.forEach(b => { if (b.isConnected) b.disabled = P.exporting && b.id === 'genBtn'; }); setTimeout(() => $('#genBar').hidden = true, 600); }
+}
+
+/* Real pictures for history videos (engine/pictures.js): the scenes the writer named an article for (or, when it named
+   none, a few chosen from the text's headings and names) get that article's public-domain picture from Wikimedia
+   Commons, kept in this browser. Only the names looked up go to Wikipedia. A scene without a picture keeps its board. */
+async function addPictures(lec, src, opts, say) {
+  const X = self.DSLPictures;
+  const strip = () => lec.scenes.forEach(s => { if (s.screen && s.screen.pic) delete s.screen.pic; });
+  if (!picsOn() || !X) { strip(); return ''; }
+  try {
+    const named = lec.scenes.some(s => s.screen && typeof s.screen.pic === 'string');
+    if (!named) X.pick(lec, { source: src, names: lec.cast || opts.duo || null });
+    const asked = lec.scenes.filter(s => s.screen && typeof s.screen.pic === 'string').length;
+    if (!asked) return '';
+    say('Finding pictures on Wikipedia…');
+    const r = await X.resolve(lec, picIO(), { lang: named ? 'en' : String(lec.language || 'en').slice(0, 2).toLowerCase(), source: src, signal: genAbort ? genAbort.signal : null, max: 16,
+      onProgress: (d, n) => say('Finding pictures on Wikipedia (' + d + ' of ' + n + ')…') });
+    if (r.found) return ' ' + r.found + (r.found === 1 ? ' picture' : ' pictures') + ' from Wikipedia.';
+    if (r.offline) return ' (No pictures: Wikipedia couldn\'t be reached.)';
+    if (r.busy) return ' (No pictures this time: Wikipedia is busy.)';
+    return '';
+  } catch (e) { strip(); return ''; }
+}
+/* how the page talks to Wikipedia: plain requests with no cookies and no referrer, each given up after 15 seconds; the
+   answers are size-checked, and a picture must really be a picture before it is kept */
+function picIO() {
+  const get = async (url, signal, what) => {
+    const ac = new AbortController(), t = setTimeout(() => ac.abort(), 15000), off = () => ac.abort();
+    if (signal) { if (signal.aborted) ac.abort(); else signal.addEventListener('abort', off, { once: true }); }
+    try {
+      let r;
+      try { r = await fetch(url, { signal: ac.signal, credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'default' }); }
+      catch (e) { const er = new Error('offline'); er.code = signal && signal.aborted ? 'cancelled' : 'net'; throw er; }
+      if (r.status === 429) { const er = new Error('busy'); er.code = 'rate'; throw er; }
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      if (what === 'json') { const tx = await r.text(); if (tx.length > 3e6) throw new Error('too big'); return JSON.parse(tx); }
+      const b = await r.blob();
+      if (!/^image\/(?:jpeg|png|gif|webp)$/.test(b.type) || b.size > 8e6) throw new Error('not a picture');
+      const bm = await createImageBitmap(b); bm.close();               // it really is a picture
+      return b;
+    } finally { clearTimeout(t); if (signal) signal.removeEventListener('abort', off); }
+  };
+  return {
+    json: (url, signal) => get(url, signal, 'json'), blob: (url, signal) => get(url, signal, 'blob'),
+    keep: (file, blob) => PIC.keep(file, blob), has: file => PIC.load(file).then(Boolean),
+    get: k => idb.get(k), set: (k, v) => idb.set(k, v)
+  };
 }
 
 /* ============ Quiz, XP, streak, spaced review ============ */
@@ -2035,7 +2216,7 @@ function renderLibrary() {
     const acts = el('div', 'row'); acts.style.gap = '6px';
     const open = el('button', 'btn small', 'Open'); open.type = 'button'; open.onclick = () => { loadLecture(l); $('.phone').scrollIntoView({ block: 'nearest' }); };
     acts.append(open);
-    if (l.id !== 'demo') { const del = el('button', 'linkish', 'Delete'); del.type = 'button'; del.onclick = () => { S.lectures = S.lectures.filter(x => x !== l); S.cards = S.cards.filter(c => c.lecId !== l.id); save(); renderLibrary(); if (P.lec === l) loadLecture(DEMO); }; acts.append(del); }
+    if (l.id !== 'demo') { const del = el('button', 'linkish', 'Delete'); del.type = 'button'; del.onclick = () => { S.lectures = S.lectures.filter(x => x !== l); S.cards = S.cards.filter(c => c.lecId !== l.id); save(); renderLibrary(); if (P.lec === l) loadLecture(DEMO); PIC.gc(); }; acts.append(del); }
     it.append(left, acts); box.append(it);
   });
   renderStats();
@@ -2150,7 +2331,8 @@ let exportCancel = null;
 function metaText(cr) {
   const voice = cr.kind === 'clone' ? 'AI voice clone' : cr.kind === 'builtin' ? 'AI voice (Kokoro)' : cr.kind === 'online' ? 'AI voices by ElevenLabs' : cr.kind === 'cloud' ? 'AI voices by Speechify' : cr.kind === 'recording' ? 'recorded by the creator' : 'none';
   const art = artCredit();
-  return 'Made with Doomscroll Lectures. AI-generated script. Voice: ' + voice + '.' + (art ? ' ' + art + '.' : '');
+  const pc = picCredit();
+  return 'Made with Doomscroll Lectures. AI-generated script. Voice: ' + voice + '.' + (art ? ' ' + art + '.' : '') + (pc ? ' ' + pc + '.' : '');
 }
 function setControlsBusy(on) {
   ['#playBtn', '#prevBtn', '#nextBtn', '#exportBtn', '#genBtn', '#studioBtn', '#voiceSel', '#voCloneGo', '#voSync', '#voRemove'].forEach(id => { const e = $(id); if (e) e.disabled = on; });
@@ -2274,6 +2456,7 @@ async function exportFast(prof, voRec, isCancelled, preset, squeeze) {
   // frames are drawn at full size, then scaled down smoothly to the export size
   let small = null, sg = null;
   if (EW !== W) { small = (typeof OffscreenCanvas !== 'undefined') ? new OffscreenCanvas(EW, EH) : Object.assign(document.createElement('canvas'), { width: EW, height: EH }); sg = small.getContext('2d', { alpha: false }); sg.imageSmoothingEnabled = true; sg.imageSmoothingQuality = 'high'; }
+  await PIC.warm(P.lec, 0).catch(() => {});
   P.fastExport = true; resetPoseTimers();
   const started = performance.now();
   try {
@@ -2284,7 +2467,7 @@ async function exportFast(prof, voRec, isCancelled, preset, squeeze) {
       const t = f / fps, now = t * 1000;
       if (t < mainDur) {
         let k = 0; while (k < bounds.length - 2 && t >= bounds[k + 1]) k++;
-        if (k !== P.idx) { P.idx = k; P.lastReveal = -1; }
+        if (k !== P.idx) { P.idx = k; P.lastReveal = -1; await PIC.warm(P.lec, k).catch(() => {}); }
         P.mode = 'audio'; P.audioProg = clamp((t - bounds[k]) / Math.max(0.3, bounds[k + 1] - bounds[k]), 0, 0.995); P.sceneT = t - bounds[k];
       } else if (P.mode !== 'ended') { P.mode = 'ended'; P.idx = P.lec.scenes.length - 1; P.endedAt = now; }
       P.level = level[f];

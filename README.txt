@@ -3,7 +3,8 @@ Doomscroll Lectures (stand-alone website)
 
 This folder is the whole app. It runs in the browser and needs no server code: voices, cloned voices, background
 removal and video export all run on the visitor's own device. Scripts too, unless you sign in to OpenRouter or connect
-Groq, and voices too, apart from real voices (see below).
+Groq, and voices too, apart from real voices (see below). Pictures for history videos come from Wikipedia's picture
+library (see below).
 
 Put it online (free)
 - GitHub Pages: create a public repository, upload everything in this folder (keep the folders), then
@@ -20,6 +21,20 @@ How long a video is
 - The board shows what fits the subject: a card for each new word and its meaning, the steps of a process, a timeline
   of dates, two things side by side, a bar chart of the text's own numbers, the parts of a whole, a quotation, the
   equations of each step, and graphs only in maths and the sciences.
+
+Real pictures in history videos
+- In a history video (and one about real places or art), a few scenes show the real picture of what they are about: a
+  painting of the storming of the Bastille, a map of a battle, a treaty, a portrait of Napoleon. The picture fills the
+  bubble with a slow documentary zoom, with the scene's heading as its caption and its credit under it.
+- The pictures come from Wikimedia Commons, Wikipedia's picture library, and only public-domain (or CC0) pictures are
+  used, so videos can be shared freely. The AI writers name the Wikipedia article for a scene; with the built-in writer,
+  the app picks a few scenes from the text's headings and names.
+- Wars and other violent topics only get paintings, maps, documents and portraits, never photos. Anything a picture's
+  own description marks as gory, nude or a hate symbol is left out everywhere, and so are pictures of living people. A
+  scene with no suitable picture keeps its usual board.
+- To find a picture, the app sends Wikipedia only the names it looks up (like "Storming of the Bastille"), never your
+  text. Pictures need the internet while a video is made; then they are kept with the video in this browser, and
+  played and exported offline. Settings -> Pictures turns them off.
 
 Two characters, like the anime explainer shorts
 - By default two characters talk the topic through: Yuki, the teacher, explains, and Momo, the student, asks what you

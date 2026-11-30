@@ -1,16 +1,16 @@
 # Doomscroll Lectures
 
-Paste a textbook passage or your homework and get a TikTok-style explainer video, like the anime explainer shorts: two characters talk it through. Yuki explains; Momo asks what you'd ask, guesses the classic wrong answer and sums up, each in her own voice. By default the video explains your whole text, in order, as long as that takes; a very long text becomes a series, and a 40, 60 or 90-second summary is one click away. A whiteboard shows what fits the subject as it's said: a card for each new word, the steps of a process, a timeline of dates, two things side by side, a chart of the text's own numbers, the parts of a whole, a quotation, the equations of each step, and graphs only in maths and the sciences. Captions follow the voices word by word, and a quick quiz comes at the end. Save it as an MP4.
+Paste a textbook passage or your homework and get a TikTok-style explainer video, like the anime explainer shorts: two characters talk it through. Yuki explains; Momo asks what you'd ask, guesses the classic wrong answer and sums up, each in her own voice. By default the video explains your whole text, in order, as long as that takes; a very long text becomes a series, and a 40, 60 or 90-second summary is one click away. A whiteboard shows what fits the subject as it's said: a card for each new word, the steps of a process, a timeline of dates, two things side by side, a chart of the text's own numbers, the parts of a whole, a quotation, the equations of each step, and graphs only in maths and the sciences. In history videos, a few scenes show the real picture of what they're about: a painting, a map, a document or a portrait from Wikipedia's picture library. Captions follow the voices word by word, and a quick quiz comes at the end. Save it as an MP4.
 
 **Open the app: https://3lias-spec.github.io/doomscroll-lectures/**
 
-It's free and needs no account. Everything runs in your browser, apart from real voices: the words of the lectures you voice with them go to Speechify through the app's voice server (see below). Nothing else you paste, upload or record is sent anywhere, unless you sign in to OpenRouter or connect Groq to write your scripts, or connect your own ElevenLabs account. Then the text goes to that service.
+It's free and needs no account. Everything runs in your browser, apart from real voices: the words of the lectures you voice with them go to Speechify through the app's voice server (see below). Nothing else you paste, upload or record is sent anywhere, unless you sign in to OpenRouter or connect Groq to write your scripts, or connect your own ElevenLabs account. Then the text goes to that service. For the pictures in history videos, only the names looked up (like "Storming of the Bastille") go to Wikipedia.
 
 ## Use it on your own computer
 1. Click **Code → Download ZIP** at the top of this page and unzip it.
 2. Double-click `index.html`.
 
-It works offline after that (except OpenRouter, Groq and real voices, which are online).
+It works offline after that (except OpenRouter, Groq, real voices and finding pictures for a new history video, which are online).
 
 ## What you need
 - A recent Chrome or Edge on a computer. Firefox, Safari and phones haven't been tested.
@@ -35,6 +35,13 @@ Without one, the app's built-in writer builds the script from your own sentences
 
 When several are set up, the first one in the list writes. If it can't (no internet, the free limit is used up), the next one takes over, and the app says why.
 
+## Real pictures in history videos
+In a history video (or one about real places or art), a few scenes show the real picture of what they're about: a painting of the storming of the Bastille, a map of a battle, a treaty, a portrait of Napoleon. The picture fills the board with a slow documentary zoom, with the scene's heading as its caption and its credit underneath.
+- **Where they come from:** Wikimedia Commons, Wikipedia's picture library. Only public-domain (or CC0) pictures are used, so your videos can be shared freely. The AI writers name the Wikipedia article for a scene; with the built-in writer, the app picks a few scenes from your text's headings and names.
+- **What's never shown:** for wars and other violent topics, only paintings, maps, documents and portraits, never photos. Anything a picture's own description marks as gory, nude or a hate symbol is left out everywhere, and so are pictures of living people. A scene with no suitable picture keeps its usual board.
+- **Privacy:** to find a picture, the app sends Wikipedia only the names it looks up, never your text. Pictures need the internet while a video is made; then they're kept with the video in your browser, and it plays and exports offline.
+- **Turning them off:** Settings → Pictures.
+
 ## Real voices, built in
 Yuki and Momo speak with voices that sound like real people, by Speechify (Simba 3.5), with no account and no key. The app asks its own small voice server to voice each line; that server keeps the app owner's Speechify key secret and gives every person a daily allowance (a few videos a day). When it's used up, the app uses its built-in AI voice until the next day. Lines voiced once are kept in your browser, so replays, exports and small edits cost nothing more. Pick each character's voice in the Voice studio (type *Real voices*); they also speak the lecture's language. Videos made with them say "AI voices: Speechify". The words of the lectures you voice go to Speechify through the voice server, which keeps nothing.
 
@@ -50,4 +57,4 @@ Instead, you can use your own ElevenLabs account: paste your ElevenLabs API key 
 
 ## Credits
 - The two built-in characters, Yuki and Momo, are drawn by sutemo ([“Female Character Sprite for Visual Novel”](https://sutemo.itch.io/female-character), free for personal and commercial projects), with small marks added. Videos that show them end with a one-line credit to the artist. Please keep it if you post them. Under **Your characters** you can switch to one character, rename them, pick the student's voice or upload your own pictures.
-- Voices: Kokoro-82M (Apache-2.0). Voice cloning: Chatterbox Turbo by Resemble AI (MIT). The AI writer: Qwen3.5 by Alibaba's Qwen team (Apache-2.0; downloaded from Hugging Face, not stored here), run with Transformers.js (Apache-2.0) and ONNX Runtime Web (MIT). OpenRouter and Groq: online AI models, only with your own account or key. Real voices: Speechify, through the app's voice server; ElevenLabs only with your own account and key. Graphs are drawn by the app's own code. Every bundled component and its licence is listed in [LICENSES.txt](LICENSES.txt).
+- Voices: Kokoro-82M (Apache-2.0). Voice cloning: Chatterbox Turbo by Resemble AI (MIT). The AI writer: Qwen3.5 by Alibaba's Qwen team (Apache-2.0; downloaded from Hugging Face, not stored here), run with Transformers.js (Apache-2.0) and ONNX Runtime Web (MIT). OpenRouter and Groq: online AI models, only with your own account or key. Real voices: Speechify, through the app's voice server; ElevenLabs only with your own account and key. Graphs are drawn by the app's own code. Pictures in history videos: public-domain pictures from Wikimedia Commons, credited on each picture and at the end of the video (fetched when a video is made, not stored here). Every bundled component and its licence is listed in [LICENSES.txt](LICENSES.txt).
