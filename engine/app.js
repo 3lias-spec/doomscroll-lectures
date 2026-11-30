@@ -721,15 +721,24 @@
   }
   let lastWriter = 'built-in', aiwNote = '';
   const PR = () => self.DSLAiPrompt;
-  // a long pasted text is fitted to what each writer can read: every section of it, not just the start
+  // a long pasted text is fitted to what each writer can read: every section of it, not just the start (a summary); a
+  // whole-text video is never shortened, only cut into pieces
   const fitted = (src, who) => PR() ? PR().fit(src, PR().BUDGET[who]) : String(src || '').slice(0, 15000);
+  const isWhole = cfg => !!(cfg.opts && (cfg.opts.len === 'whole' || cfg.opts.len === 'series'));
+  const wholeSource = src => PR() && PR().wholeText ? PR().wholeText(src) : String(src || '');
   const headOf = (lec, lang) => '{"title":' + JSON.stringify(lec.title || '') + ',"language":' + JSON.stringify(lang) + ',"scenes":[' + lec.scenes.map(x => JSON.stringify(x)).join(',');
+  // the scenes so far, for the voices to start on: a piece of a whole-text video comes after the pieces before it
+  const showScenes = (cfg, lec, job) => {
+    const w = cfg.opts && cfg.opts.whole, pre = cfg.prefix || [];
+    const mine = w ? lec.scenes.filter(x => !((w.i > 0 && (x.type === 'hook' || x.type === 'loop')) || (w.i + 1 < w.n && x.type === 'question'))) : lec.scenes;
+    emit('llm:delta', { job, text: headOf({ title: lec.title, scenes: pre.concat(mine) }, cfg.lang) });
+  };
   const sleepFor = (ms, signal) => new Promise((res, rej) => { const t = setTimeout(res, ms); if (signal) signal.addEventListener('abort', () => { clearTimeout(t); rej(new Error('Cancelled.')); }, { once: true }); });
   /* what an AI writer left out (a title, quiz questions, a follow-up) comes from the built-in writer */
   function complete(lec, cfg) {
     const mcq = lec.quiz.filter(q => q.kind === 'mcq').slice(0, 2), recall = lec.quiz.filter(q => q.kind === 'recall').slice(0, 1);
     if (!lec.title || mcq.length < 2 || !recall.length || !lec.deeper) {
-      const b = self.DSLWriter.write(fitted(cfg.source, 'builtin'), cfg.opts || {});
+      const b = self.DSLWriter.write(isWhole(cfg) ? wholeSource(cfg.source) : fitted(cfg.source, 'builtin'), cfg.opts || {});
       if (!lec.title) lec.title = b.title;
       for (const q of b.quiz) { if (q.kind === 'mcq' && mcq.length < 2) mcq.push(q); else if (q.kind === 'recall' && !recall.length) recall.push(q); }
       if (!lec.deeper) lec.deeper = b.deeper || null;
@@ -737,6 +746,8 @@
     lec.quiz = mcq.concat(recall); lec.language = cfg.lang;
     return lec;
   }
+  // a piece of a whole-text video can be short (two scenes); a whole script needs five
+  const enough = (P, lec, cfg) => P.usable(lec, cfg.piece ? 2 : 5);
   /* The on-device AI writer (engine/aiwriter.js, engine/ai-worker.js): an open model on the viewer's graphics card. It
      answers in a simple line format (engine/aiprompt.js); every finished scene is handed over at once, so the voices
      start while it is still writing. */
@@ -745,21 +756,22 @@
     let shown = -1;
     const r = await W.write(cfg.aiw || 'std', P.messages(cfg.source, opts), text => {
       const lec = P.parse(text, false, cfg.lang, opts.duo);
-      if (lec.scenes.length !== shown) { shown = lec.scenes.length; emit('llm:delta', { job, text: headOf(lec, cfg.lang) }); }
-    }, m => emit('llm:status', { job, text: m }), signal);
+      if (lec.scenes.length !== shown) { shown = lec.scenes.length; showScenes(cfg, lec, job); }
+    }, m => emit('llm:status', { job, text: cfg.piece ? cfg.piece + ' ' + m : m }), signal);
     const lec = P.parse(r.text, true, cfg.lang, opts.duo);
-    if (!P.usable(lec)) throw new Error('The AI writer\'s script came out too short.');
-    complete(lec, cfg); lec.writer = 'ai';
+    if (!enough(P, lec, cfg)) throw new Error('The AI writer\'s script came out too short.');
+    if (!cfg.piece) complete(lec, cfg); lec.writer = 'ai';
     lec.stats = { tokens: r.tokens, seconds: Math.round(r.seconds) };
     return lec;
   }
   /* The Groq writer (engine/groqwriter.js): big open models on Groq's servers, with the viewer's own free key. Same
      line format and parser as the on-device writer. Groq's free plan (8,000 tokens a minute) is handled here: a text
      that is still too long is shortened further, a busy minute is waited out (up to a minute, counting down), a model
-     that is gone is swapped for the other one, and a hiccup is tried once more. */
-  async function countdown(secs, job, signal) {
+     that is gone is swapped for the other one, and a hiccup is tried once more. A piece of a whole-text video is never
+     shortened: when it is too long, the next writer takes over. */
+  async function countdown(secs, job, signal, note) {
     for (let left = Math.ceil(secs); left > 0; left--) {
-      emit('llm:status', { job, text: 'Groq\'s free plan allows only so much a minute. Trying again in ' + left + ' s…' });
+      emit('llm:status', { job, text: (note ? note + ' ' : '') + 'Groq\'s free plan allows only so much a minute. Trying again in ' + left + ' s…' });
       await sleepFor(1000, signal);
     }
   }
@@ -769,28 +781,28 @@
     let mi = 0, budget = P.BUDGET.groq, shrunk = false, waited = false, retried = false, effort = '';
     for (;;) {
       const model = models[mi], opts = Object.assign({}, cfg.opts || {}, { lang: cfg.lang, writer: 'groq', budget });
-      emit('llm:status', { job, text: 'Writing with Groq (' + G.modelName(model) + ')…' });
+      emit('llm:status', { job, text: (cfg.piece ? cfg.piece + ' ' : '') + 'Writing with Groq (' + G.modelName(model) + ')…' });
       let shown = -1;
       try {
         const r = await G.write(P.messages(cfg.source, opts), { model, signal, effort, onText: text => {
           const lec = P.parse(text, false, cfg.lang, opts.duo);
-          if (lec.scenes.length !== shown) { shown = lec.scenes.length; emit('llm:delta', { job, text: headOf(lec, cfg.lang) }); }
+          if (lec.scenes.length !== shown) { shown = lec.scenes.length; showScenes(cfg, lec, job); }
         } });
         const lec = P.parse(r.text, true, cfg.lang, opts.duo);
-        if (!P.usable(lec) && r.finish === 'length' && !effort) { effort = 'low'; continue; }   // careful reasoning used up the room: once more, quicker
-        if (!P.usable(lec)) throw new Error('Groq\'s script came out too short.');
-        complete(lec, cfg); lec.writer = 'groq';
+        if (!enough(P, lec, cfg) && r.finish === 'length' && !effort) { effort = 'low'; continue; }   // careful reasoning used up the room: once more, quicker
+        if (!enough(P, lec, cfg)) throw new Error('Groq\'s script came out too short.');
+        if (!cfg.piece) complete(lec, cfg); lec.writer = 'groq';
         lec.stats = { tokens: r.tokens, seconds: Math.round(r.seconds), model: r.model };
         return lec;
       } catch (e) {
         if (signal.aborted || (e && e.code === 'cancelled')) throw new Error('Cancelled.');
         const c = e && e.code;
-        if (c === 'big' && !shrunk) {             // still too long for one minute's allowance: shorten the text to fit
+        if (c === 'big' && !shrunk && !cfg.piece) {             // still too long for one minute's allowance: shorten the text to fit
           shrunk = true;
           budget = Math.max(2500, Math.floor(budget * (e.limit && e.requested ? Math.max(0.3, Math.min(0.85, (e.limit - 4700) / Math.max(1, e.requested - 4400))) : 0.55)));
           continue;
         }
-        if (c === 'rate' && !e.daily && !waited && e.retryAfter <= 65) { waited = true; await countdown(e.retryAfter, job, signal); continue; }
+        if (c === 'rate' && !e.daily && !waited && e.retryAfter <= 65) { waited = true; await countdown(e.retryAfter, job, signal, cfg.piece); continue; }
         if (c === 'model' && mi < models.length - 1) { mi++; continue; }
         if ((c === 'server' || c === 'stall' || c === 'net') && !retried) { retried = true; await sleepFor(2000, signal); continue; }
         throw e;
@@ -805,21 +817,70 @@
     const P = PR(), O = self.DSLOpenRouter, opts = Object.assign({}, cfg.opts || {}, { lang: cfg.lang, writer: 'openrouter', budget: P.BUDGET.openrouter });
     let shown = -1, fresh = false;
     for (;;) {
-      emit('llm:status', { job, text: 'Writing with OpenRouter\'s free AI models…' });
+      emit('llm:status', { job, text: (cfg.piece ? cfg.piece + ' ' : '') + 'Writing with OpenRouter\'s free AI models…' });
       try {
         const r = await O.write(P.messages(cfg.source, opts), { signal, models: fresh ? await O.freeModels(true) : undefined, onText: text => {
           const lec = P.parse(text, false, cfg.lang, opts.duo);
-          if (lec.scenes.length !== shown) { shown = lec.scenes.length; emit('llm:delta', { job, text: headOf(lec, cfg.lang) }); }
+          if (lec.scenes.length !== shown) { shown = lec.scenes.length; showScenes(cfg, lec, job); }
         } });
         const lec = P.parse(r.text, true, cfg.lang, opts.duo);
-        if (!P.usable(lec)) throw new Error('OpenRouter\'s script came out too short.');
+        if (!enough(P, lec, cfg)) throw new Error('OpenRouter\'s script came out too short.');
         orModel = O.modelName(r.model);
-        return complete(lec, cfg);
+        lec.writer = 'openrouter';
+        return cfg.piece ? lec : complete(lec, cfg);
       } catch (e) {
         if (e && e.code === 'model' && !fresh) { fresh = true; continue; }
         throw e;
       }
     }
+  }
+  /* A whole-text video: the text is cut into pieces each writer can take (engine/aiprompt.js), and the pieces are written
+     one after another, each told where it sits in the video and how the piece before ended. When a writer fails, the
+     next one takes over the rest of the text, and the built-in writer covers anything no AI writer could. The pieces are
+     joined into one script. */
+  const PIECE = { openrouter: 5000, groq: 3600, ai: 2400 };
+  async function wholeRun(cfg, job, signal, writers, why) {
+    const P = PR();
+    let rest = wholeSource(cfg.source), wi = 0, prevEnd = '', filled = 0;
+    const parts = [], titles = [], stats = { tokens: 0, seconds: 0 };
+    while (rest.trim() && wi < writers.length) {
+      const w = writers[wi], pieces = P.chunks(rest, PIECE[w.id]), n = parts.length + pieces.length, i = parts.length;
+      const tl = titles.concat(pieces.map(p => p.title));
+      const pcfg = Object.assign({}, cfg, { source: pieces[0].text, piece: 'Section ' + (i + 1) + ' of ' + n + ':', prefix: P.merge(parts).scenes,
+        opts: Object.assign({}, cfg.opts || {}, { whole: { i, n, titles: tl, prevEnd } }) });
+      emit('llm:status', { job, text: 'Writing section ' + (i + 1) + ' of ' + n + ' of the script with ' + w.name + '…', frac: i / n });
+      try {
+        const lec = await w.run(pcfg, job, signal);
+        // the safety net: sentences the writer left out are read as they are, by the built-in writer, where they belong
+        const gp = P.gaps && P.gaps(pieces[0].text, lec);
+        if (gp && gp.missed) {
+          for (const r of gp.runs.slice().reverse()) {
+            let add = [];
+            try { add = self.DSLWriter.write((r.head ? '## ' + r.head + '\n\n' : '') + r.text, Object.assign({}, cfg.opts || {}, { whole: true, len: 'whole' })).scenes.filter(x => x.type === 'concept' || x.type === 'example'); } catch (e) { add = []; }
+            lec.scenes.splice(r.after + 1, 0, ...add);
+          }
+          filled += gp.missed;
+        }
+        parts.push(lec); titles.push(pieces[0].title);
+        if (lec.stats) { stats.tokens += lec.stats.tokens || 0; stats.seconds += lec.stats.seconds || 0; if (lec.stats.model) stats.model = lec.stats.model; }
+        const last = lec.scenes[lec.scenes.length - 1]; prevEnd = last ? last.narration.slice(-240) : '';
+        rest = pieces.slice(1).map(p => p.text).join('\n\n');
+      } catch (e) {
+        if (signal.aborted || /^Cancelled/.test(String(e && e.message))) throw new Error('Cancelled.');
+        why.push(sentence(e)); wi++;
+      }
+    }
+    if (rest.trim()) {                                                   // nothing could write the rest: the built-in writer reads it
+      const b = self.DSLWriter.write(rest, Object.assign({}, cfg.opts || {}, { whole: true }));
+      if (parts.length) b.scenes = b.scenes.filter(x => x.type !== 'hook');
+      b.writer = 'built-in'; parts.push(b);
+    }
+    const lec = P.merge(parts);
+    complete(lec, cfg);
+    if (stats.tokens) lec.stats = stats;
+    lec.byWriter = parts.map(x => x.writer);                             // who wrote each part (not kept with the video)
+    lec.filled = filled;
+    return lec;
   }
   async function generate(cfg, prompt, images, job) {
     if (!self.DSLWriter) throw new Error('The script writer could not load. Reload the page.');
@@ -829,22 +890,40 @@
     aiwNote = '';
     const why = [];
     const by = (who, name) => { lastWriter = who; aiwNote = why.length ? why.join(' ') + ' ' + name + ' wrote this one instead.' : ''; };
-    if (cfg.writer !== 'builtin' && self.DSLOpenRouter && self.DSLOpenRouter.hasKey() && self.DSLAiPrompt && cfg.source) {
+    if (isWhole(cfg) && cfg.writer !== 'builtin' && self.DSLAiPrompt && self.DSLAiPrompt.chunks && cfg.source) {
+      // the AI writers that are set up, best first
+      const ws = [];
+      if (self.DSLOpenRouter && self.DSLOpenRouter.hasKey()) ws.push({ id: 'openrouter', name: 'OpenRouter', run: orRun });
+      if (self.DSLGroq && self.DSLGroq.hasKey()) ws.push({ id: 'groq', name: 'Groq', run: groqRun });
+      if (self.DSLAiWriter) { let st = null; try { st = await self.DSLAiWriter.status(cfg.aiw || 'std'); } catch (e) { st = null; } if (st && st.state === 'ready') ws.push({ id: 'ai', name: 'the AI writer on this computer', run: aiwRun }); }
+      if (ws.length) {
+        const lec = await wholeRun(cfg, job, signal, ws, why);
+        const names = { openrouter: 'OpenRouter', groq: 'Groq', ai: 'The AI writer on this computer', 'built-in': 'The built-in writer' };
+        const used = lec.byWriter || [], filled = lec.filled || 0; delete lec.byWriter; delete lec.filled;
+        lastWriter = lec.writer || 'built-in';
+        aiwNote = !why.length ? '' : why.join(' ') + (used.length > 1 && new Set(used).size > 1 ? ' ' + (names[used[used.length - 1]] || 'The built-in writer') + ' wrote the rest.' : ' ' + (names[lastWriter] || 'The built-in writer') + ' wrote this one instead.');
+        if (filled) aiwNote = (aiwNote ? aiwNote + ' ' : '') + filled + (filled === 1 ? ' sentence' : ' sentences') + ' the AI left out ' + (filled === 1 ? 'is' : 'are') + ' read as written, so nothing is skipped.';
+        emit('llm:delta', { job, text: JSON.stringify(lec) });
+        return JSON.stringify(lec);
+      }
+    }
+    if (cfg.writer !== 'builtin' && !isWhole(cfg) && self.DSLOpenRouter && self.DSLOpenRouter.hasKey() && self.DSLAiPrompt && cfg.source) {
       try { const lec = await orRun(cfg, job, signal); by('openrouter', 'OpenRouter'); return JSON.stringify(lec); }
       catch (e) { if (signal.aborted) throw new Error('Cancelled.'); why.push(sentence(e)); }
     }
-    if (cfg.writer !== 'builtin' && self.DSLGroq && self.DSLGroq.hasKey() && self.DSLAiPrompt && cfg.source) {
+    if (cfg.writer !== 'builtin' && !isWhole(cfg) && self.DSLGroq && self.DSLGroq.hasKey() && self.DSLAiPrompt && cfg.source) {
       try { const lec = await groqRun(cfg, job, signal); by('groq', 'Groq'); return JSON.stringify(lec); }
       catch (e) { if (signal.aborted) throw new Error('Cancelled.'); why.push(sentence(e)); }
     }
-    if (cfg.writer !== 'builtin' && self.DSLAiWriter && self.DSLAiPrompt && cfg.source) {
+    if (cfg.writer !== 'builtin' && !isWhole(cfg) && self.DSLAiWriter && self.DSLAiPrompt && cfg.source) {
       let st = null; try { st = await self.DSLAiWriter.status(cfg.aiw || 'std'); } catch (e) { st = null; }
       if (st && st.state === 'ready') {
         try { const lec = await aiwRun(cfg, job, signal); by('ai', 'The AI writer on this computer'); return JSON.stringify(lec); }
         catch (e) { if (signal.aborted) throw new Error('Cancelled.'); why.push(sentence(e)); }
       }
     }
-    if (cfg.writer !== 'builtin' && prompt && AI_LANGS.includes(cfg.lang) && (await aiState(cfg.lang)) === 'available') {
+    // Chrome's built-in AI reads only a little at a time: for a whole-text video, only a short text
+    if (cfg.writer !== 'builtin' && prompt && AI_LANGS.includes(cfg.lang) && !(isWhole(cfg) && wholeSource(cfg.source).length > 2500) && (await aiState(cfg.lang)) === 'available') {
       try {
         const text = await aiWrite(cfg, prompt, job, signal);
         if (scriptLooksRight(text)) { by('chrome', 'Chrome\'s built-in AI'); return text; }
@@ -852,14 +931,14 @@
     }
     by('built-in', 'The built-in writer');
     await tick();
-    const lec = self.DSLWriter.write(fitted(cfg.source, 'builtin'), cfg.opts || {});
+    const lec = self.DSLWriter.write(isWhole(cfg) ? wholeSource(cfg.source) : fitted(cfg.source, 'builtin'), cfg.opts || {});
     // hand the script over scene by scene, so the voices start on the first scenes straight away
     let text = '{"title":' + JSON.stringify(lec.title) + ',"language":' + JSON.stringify(lec.language) + ',"scenes":[';
     for (let i = 0; i < lec.scenes.length; i++) {
       if (signal.aborted) throw new Error('Cancelled.');
       text += (i ? ',' : '') + JSON.stringify(lec.scenes[i]);
       emit('llm:delta', { job, text });
-      await tick();
+      if (i % 8 === 7 || i < 8) await tick();
     }
     text = JSON.stringify(lec); emit('llm:delta', { job, text });
     return text;

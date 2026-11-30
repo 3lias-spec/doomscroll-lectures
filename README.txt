@@ -10,6 +10,17 @@ Put it online (free)
   Settings -> Pages -> Deploy from branch -> main / root. The site appears at https://<you>.github.io/<repository>/
 - Any static web host works the same way (Netlify, Cloudflare Pages, your school's web space): upload the folder as it is.
 
+How long a video is
+- "Whole text · as long as it needs" (the default) explains everything you paste, in order: every definition, step,
+  name, date, number and example. The video is as long as that takes. A very long text (a whole chapter) becomes a
+  series of videos of about a quarter of an hour each, every one covering its part in full; the end screen makes the
+  next one. "As a series of shorter videos" does the same in videos of about four minutes. Exercises, answer keys,
+  word lists and references are left out.
+- The summary lengths (about 40, 60 or 90 seconds) teach the most important idea of the text instead.
+- The board shows what fits the subject: a card for each new word and its meaning, the steps of a process, a timeline
+  of dates, two things side by side, a bar chart of the text's own numbers, the parts of a whole, a quotation, the
+  equations of each step, and graphs only in maths and the sciences.
+
 Two characters, like the anime explainer shorts
 - By default two characters talk the topic through: Yuki, the teacher, explains, and Momo, the student, asks what you
   would ask, guesses the classic wrong answer and sums up. Each has her own voice, the captions show who is talking
@@ -57,8 +68,9 @@ Better scripts (optional): OpenRouter, Groq, or the AI writer on your own graphi
 - Fast, with your own key: Groq. Settings -> Script writer -> paste your own free Groq API key (make one at
   https://console.groq.com/keys). Big open AI models (OpenAI's open-weight GPT-OSS 120B, or the faster 20B) then write
   each script on Groq's servers in a few seconds, and explain far better than anything that fits on a computer. Long
-  texts are fine: the app picks out the key parts of every section to fit Groq's free plan (8,000 tokens a minute,
-  about one video a minute and dozens a day). When Groq writes, the text you paste is sent to Groq in the US; Groq
+  texts are fine: a whole-text video is written in pieces of about 3,600 characters, one after another (Groq's free
+  plan allows 8,000 tokens a minute, so about one piece a minute, and a few long videos a day); a summary uses the key
+  parts of every section. When Groq writes, the text you paste is sent to Groq in the US; Groq
   says it doesn't keep it. Your key stays in your browser and only ever goes to Groq. Never put a key in this folder or
   in a repository: anyone could read it there. On the website the key is kept for that site only; when the app is opened
   from this folder, the browser may let other pages opened from files on this computer see it, so open only files you
