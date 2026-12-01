@@ -3,7 +3,17 @@ DOOMSCROLL LECTURES: OPEN-SOURCE COMPONENTS
 This page is built with the following open-source software and models. All of them run inside your browser.
 
 VOICES
-- Kokoro-82M v1.0 (speech model and voices). Copyright hexgrad. Apache License 2.0.
+- Phonon 31m (the built-in voices: speech model and the voices Hadley, Zoey, Harper, Delia, Juniper, Everly, Maeve,
+  Pippa, Imogen, Elodie, Freya, Lottie, Bryony and The Snow Queen), built on Kyutai's Pocket TTS and Mimi codec. Copyright Gradium. Apache License 2.0.
+  Model files: gradium/phonon-31m-en at commit 92741c5b07d085ff840e26fea8ce43110b87852f (model.q8.gguf, tokenizer.json,
+  config.json), and voices from gradium/phonon-voices at commit 0ee17205f254b5abc43b266c8a0f215565c352f7, unmodified
+  (split into parts for hosting).
+- phonon-tts 0.8.0 (runs Phonon in the browser), by Gradium. MIT License OR Apache License 2.0, at your option.
+  vendor/phonon/phonon-worker.js is its worker.js and the modules it imports, bundled into one file with esbuild; the
+  two .wasm files are the package's own. They are compiled from Rust crates under the Apache License 2.0, MIT, Unicode
+  License v3 and zlib licences, listed with their texts in vendor/phonon/THIRD_PARTY_LICENSES.md (the package's
+  LICENSE-MIT and LICENSE-APACHE are there too).
+- Kokoro-82M v1.0 (the classic voices, and the voice cloned voices start from). Copyright hexgrad. Apache License 2.0.
   Model file: onnx-community/Kokoro-82M-v1.0-ONNX, onnx/model_quantized.onnx, unmodified (split into parts for hosting).
 - misaki (pronunciation dictionaries us_gold.json and us_silver.json, and the rules ported in engine/g2p.js). Copyright hexgrad. Apache License 2.0.
 - g2p_en (spelling-to-sound network for unknown words). Copyright Kyubyong Park and Jongseok Kim. Apache License 2.0.
@@ -42,7 +52,7 @@ FONTS
 - Atkinson Hyperlegible. Copyright 2020 Braille Institute of America, Inc. SIL Open Font License 1.1.
 
 ================================================================================
-MIT LICENSE (ONNX Runtime, Chatterbox Turbo, Tone.js, mp4-muxer)
+MIT LICENSE (ONNX Runtime, Chatterbox Turbo, Tone.js, mp4-muxer, phonon-tts)
 ================================================================================
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
 
@@ -51,7 +61,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ================================================================================
-APACHE LICENSE 2.0 (Kokoro, misaki, g2p_en, U2-Net, MathJax, Transformers.js, Qwen3.5)
+APACHE LICENSE 2.0 (Phonon 31m and its voices, phonon-tts, Kokoro, misaki, g2p_en, U2-Net, MathJax, Transformers.js, Qwen3.5)
 ================================================================================
 Apache License
                            Version 2.0, January 2004

@@ -306,7 +306,7 @@
   }
 
   /* ---------- state ---------- */
-  const st = { manifest: null, kokoro: null, voices: null, styles: new Map(), g2p: null, cloneFiles: null, graphs: null, calib: null, u2: null };
+  const st = { manifest: null, kokoro: null, phonon: false, voices: null, styles: new Map(), g2p: null, cloneFiles: null, graphs: null, calib: null, u2: null };
   let bootP = null, speakP = null, cloneP = null, ttsPool = null, vcPool = null, bgPool = null, runGen = 0;
   /* A job id looks like "<scope>:<n>". cancel() stops everything; cancel(scope) stops one lecture's lines only. */
   const scopeGen = new Map(), scopeOf = job => String(job == null ? '' : job).replace(/:\d+$/, '');
@@ -319,7 +319,8 @@
     return bootP || (bootP = (async () => {
       st.manifest = await getJSON('models/manifest.json');
       st.kokoro = await store.get('kokoro:' + st.manifest.kokoro.sha256);
-      if (st.kokoro) voicesReady('storage');
+      st.phonon = !!st.manifest.phonon && (await Promise.all(pnNeeded().map(pnHave))).every(Boolean);
+      if (st.phonon) voicesReady('storage');
       const files = {}; let all = true;
       for (const name of Object.keys(st.manifest.clone.files)) { const b = await store.get('clone:' + name); if (b && b.size === st.manifest.clone.files[name].bytes) files[name] = b; else all = false; }
       st.cloneFiles = all ? files : null;
@@ -327,7 +328,7 @@
   }
   async function status() {
     try { await boot(); } catch (e) { return { speakReady: false, cloneReady: false, threads: MAX_TTS, web: true, engineError: e.message }; }
-    return { speakReady: !!st.kokoro, cloneReady: !!st.cloneFiles, threads: MAX_TTS, web: true, speakBytes: st.manifest.kokoro.bytes, cloneBytes: Object.values(st.manifest.clone.files).reduce((a, f) => a + f.bytes, 0), cloneNames: Object.keys(st.manifest.clone.files), cloneUrl: st.manifest.clone.url };
+    return { speakReady: st.phonon, classicReady: !!st.kokoro, classicBytes: st.manifest.kokoro.fileBytes || st.manifest.kokoro.bytes, cloneReady: !!st.cloneFiles, threads: MAX_TTS, web: true, speakBytes: pnNeeded().reduce((a, e) => a + (e.fileBytes || e.bytes), 0), cloneBytes: Object.values(st.manifest.clone.files).reduce((a, f) => a + f.bytes, 0), cloneNames: Object.keys(st.manifest.clone.files), cloneUrl: st.manifest.clone.url };
   }
 
   /* ---------- the fast voices (Kokoro) ---------- */
@@ -356,7 +357,7 @@
     })().catch(e => { speakP = null; throw e; }));
   }
   function styleFor(preset, nTokens) {
-    const id = st.voices.voices[preset] ? preset : st.manifest.defaultVoice;
+    const id = st.voices.voices[preset] ? preset : (st.manifest.classicDefault || 'af_heart');
     let table = st.styles.get(id);
     if (!table) { table = halfToFloat(b64str(st.voices.voices[id].b64)); st.styles.set(id, table); }
     const row = Math.min(Math.max(nTokens, 0), st.voices.rows - 1), dim = st.voices.dim;
@@ -419,11 +420,12 @@
   }
   /** Speak a text. voice: { preset, speed } or { clone: {...}, base, speed, key }. Returns 24 kHz mono samples. */
   async function speak(text, voice, job) {
+    if (voice && !voice.clone && /^pn_/.test(voice.preset || '')) return phononSpeak(text, voice, job);
     await ensureSpeak();
     voice = voice || {};
     const cloneV = voice.clone || null; if (cloneV) await ensureClone();
     const st0 = stamp(job), front = job === 'preview';
-    const preset = cloneV ? (voice.base || CLONE_BASE) : (voice.preset || st.manifest.defaultVoice);
+    const preset = cloneV ? (voice.base || CLONE_BASE) : (voice.preset || st.manifest.classicDefault || 'af_heart');
     const speed = Math.min(1.6, Math.max(0.6, +voice.speed || 1));
     const key = (cloneV ? 'c:' + (voice.key || '') + ':' + preset : 'p:' + preset) + '|' + speed + '|' + String(text);
     const hit = lines.get(key);
@@ -456,9 +458,91 @@
     return run;
   }
   function cancel(scope) {
-    if (scope == null) { runGen++; if (ttsPool) ttsPool.cancelQueued(); if (vcPool) vcPool.cancelQueued(); }
-    else { const sc = String(scope); scopeGen.set(sc, (scopeGen.get(sc) || 0) + 1); const pred = t => t.tag === sc; if (ttsPool) ttsPool.cancelQueued(pred); if (vcPool) vcPool.cancelQueued(pred); }
+    if (scope == null) { runGen++; if (ttsPool) ttsPool.cancelQueued(); if (vcPool) vcPool.cancelQueued(); if (pnPool) pnPool.cancelQueued(); }
+    else { const sc = String(scope); scopeGen.set(sc, (scopeGen.get(sc) || 0) + 1); const pred = t => t.tag === sc; if (ttsPool) ttsPool.cancelQueued(pred); if (vcPool) vcPool.cancelQueued(pred); if (pnPool) pnPool.cancelQueued(pred); }
     return Promise.resolve();
+  }
+
+  /* ---------- the built-in voices: Phonon 31m (engine/phonon.js) ----------
+     Its files (the model, its tokenizer and config, Yuki's and Momo's voices: about 87 MB as stored) load once and are kept in this
+     browser; another of its voices loads when someone picks it. Each worker holds the model; a line is spoken one group
+     of sentences at a time, spread over the workers, so captions get the exact start of each group. */
+  const MAX_PN = Math.max(1, Math.min(mem <= 4 ? 1 : 2, Math.floor(cores / 4)));
+  let pnDl = null, pnP = null, pnPool = null, pnSrc = null, pnWasm = null;
+  const pnKey = e => 'phonon:' + e.sha256;
+  const pnHave = e => store.get(pnKey(e));
+  const pnEntry = name => (st.manifest.phonon && st.manifest.phonon.voices[name]) || null;
+  const pnNeeded = () => { const m = st.manifest.phonon; return [m.model, m.tokenizer, m.config, pnEntry(m.teacher), pnEntry(m.student)].filter(Boolean); };
+  // the worker's code and the WebAssembly build this browser runs: from the app's own files
+  const pnText = path => typeof localText === 'function' ? localText(path) : fetch(BASE + path).then(r => { if (!r.ok) throw new Error('The voice files could not load (' + r.status + '). Reload the page.'); return r.text(); });
+  const pnBytes = path => typeof localBytes === 'function' ? localBytes(path) : fetch(BASE + path).then(r => { if (!r.ok) throw new Error('The voice files could not load (' + r.status + '). Reload the page.'); return r.arrayBuffer(); }).then(b => new Uint8Array(b));
+  function downloadPhonon() {
+    return pnDl || (pnDl = (async () => {
+      await boot();
+      const need = []; for (const e of pnNeeded()) if (!(await pnHave(e))) need.push(e);
+      if (need.length) {
+        dlAbort = new AbortController();
+        const total = need.reduce((a, e) => a + (e.fileBytes || e.bytes), 0); let done = 0;
+        emit('models:progress', { done: 0, total });
+        for (const e of need) { const blob = await fetchChunked(e, n => { done += n; emit('models:progress', { done: Math.min(done, total), total }); }); await store.set(pnKey(e), blob); }
+      }
+      st.phonon = true; voicesReady('download');
+    })().finally(() => { pnDl = null; dlAbort = null; }));
+  }
+  /** a voice's file, loading it first if it isn't kept yet (a few hundred kB) */
+  async function pnVoice(name) {
+    const e = pnEntry(name); if (!e) throw new Error('This voice isn\'t available in this version of the app. Pick another one in the Voice studio.');
+    let b = await pnHave(e); if (!b) { b = await fetchChunked(e); await store.set(pnKey(e), b); }
+    return b;
+  }
+  function ensurePhonon() {
+    return pnP || (pnP = (async () => {
+      await boot();
+      if (!st.phonon) throw new Error('needs-model');
+      const X = window.DSLPhonon; if (!X) throw new Error('The voice engine files could not load. Reload the page.');
+      if (!pnSrc) pnSrc = await pnText(st.manifest.phonon.worker);
+      if (!pnWasm) pnWasm = await pnBytes(X.relaxedSimd() ? st.manifest.phonon.wasm.relaxed : st.manifest.phonon.wasm.simd);
+      if (!pnPool) pnPool = new Pool(MAX_PN, async () => {
+        const m = st.manifest.phonon, blobs = await Promise.all([m.model, m.tokenizer, m.config].map(pnHave));
+        if (blobs.some(b => !b)) throw new Error('needs-model');
+        const [weights, tokenizer, config] = await Promise.all(blobs.map(b => b.arrayBuffer())), voices = {};
+        for (const name of Object.keys(m.voices)) { const b = await pnHave(m.voices[name]); if (b) voices[name] = await b.arrayBuffer(); }
+        const w = await X.start({ src: pnSrc, wasm: pnWasm, files: { weights, tokenizer, config }, voices });
+        w.voices = new Set(Object.keys(voices));
+        return w;
+      }, 120000);
+    })().catch(e => { pnP = null; throw e; }));
+  }
+  /** Speak a text in one of the built-in voices. voice: { preset: 'pn_…', speed }. Returns 24 kHz samples, with .words. */
+  async function phononSpeak(text, voice, job) {
+    await ensurePhonon();
+    const X = window.DSLPhonon, name = voice.preset, st0 = stamp(job), front = job === 'preview';
+    const speed = Math.min(1.6, Math.max(0.6, +voice.speed || 1));
+    const key = 'pn:' + name + '|' + speed + '|' + String(text);
+    const hit = lines.get(key);
+    if (hit) { lines.delete(key); lines.set(key, hit); const pcm = await hit; if (dead(st0)) throw new Error('cancelled'); emit('tts:progress', { job, progress: 1 }); return pcm; }
+    const run = (async () => {
+      const vb = await pnVoice(name);
+      const chunks = splitText(text); if (!chunks.length) { const q = new Float32Array(Math.round(SR * 0.3)); q.words = []; return q; }
+      let done = 0; const step = () => emit('tts:progress', { job, progress: ++done / chunks.length });
+      const pieces = await Promise.all(chunks.map(c => pnPool.submit(async w => {
+        if (dead(st0)) throw new Error('cancelled');
+        if (!w.voices.has(name)) { await w.addVoice(name, await vb.arrayBuffer()); w.voices.add(name); }
+        const raw = await w.gen(X.prep(c), name);
+        if (dead(st0)) throw new Error('cancelled');
+        const pcm = X.stretch(trimQuiet(raw), speed); step();
+        return { pcm, words: X.wordTimes(c, pcm, SR) };
+      }, front, st0.sc)));
+      if (dead(st0)) throw new Error('cancelled');
+      const gap = Math.round(SR * 0.14), len = pieces.reduce((a2, p) => a2 + p.pcm.length, 0) + gap * (pieces.length - 1), out = new Float32Array(len); let o = 0;
+      const words = [];
+      for (const p of pieces) { out.set(p.pcm, o); p.words.forEach(w => words.push({ w: w.w, s: +(w.s + o / SR).toFixed(3), e: +(w.e + o / SR).toFixed(3) })); o += p.pcm.length + gap; }
+      out.words = words;
+      return out;
+    })();
+    lines.set(key, run); run.catch(() => { if (lines.get(key) === run) lines.delete(key); });
+    while (lines.size > 80) lines.delete(lines.keys().next().value);
+    return run;
   }
 
   /* ---------- cloned voices (Chatterbox Turbo encoder + decoder; files supplied once by the visitor) ---------- */
@@ -964,8 +1048,14 @@
     out.gpuUse = gpuStatus();
     try {
       await boot();
-      out.voices = { ready: !!st.kokoro, from: voiceLoad.from, seconds: voiceLoad.seconds };
-      if (st.kokoro) {
+      out.voices = { ready: st.phonon, classic: !!st.kokoro, from: voiceLoad.from, seconds: voiceLoad.seconds };
+      if (st.phonon) {
+        await ensurePhonon();
+        const X = window.DSLPhonon, who = st.manifest.phonon.teacher;
+        const time = async text => { let ms = 0; const pcm = await pnPool.submit(async w => { const t = performance.now(); const r = await w.gen(X.prep(text), who); ms = performance.now() - t; return r; }, true, 'check'); return { audio: pcm.length / SR, compute: ms / 1000 }; };
+        await time('Ready.');
+        out.speech = Object.assign(await time(CHECK_TEXT), { start: 'phonon', workers: MAX_PN });
+      } else if (st.kokoro) {
         await ensureSpeak();
         // one worker, timed inside the worker call so waiting in the queue doesn't count; a short first pass warms the engine up
         const time = async text => {
@@ -983,6 +1073,7 @@
   /* Get ready for a job that is about to come: dictionaries plus one worker with the voices loaded, and for a cloned voice
      one conversion worker too (its models take a while to load, so this overlaps with the script being written). */
   async function warm(kind) {
+    if (kind === 'phonon') { await ensurePhonon(); pnPool.submit(() => true).catch(() => {}); return; }
     await ensureSpeak(); ttsPool.submit(() => true).catch(() => {});
     if (kind === 'clone' && st.cloneFiles) { try { await ensureClone(); vcPool.submit(() => true).catch(() => {}); } catch (e) { /* shown when the voice is used */ } }
   }
@@ -991,9 +1082,9 @@
     web: true,
     tts: Object.freeze({ status, speak, makeVoice, cancel, warm, onProgress: on('tts:progress') }),
     models: Object.freeze({
-      async download(which) { if (which !== 'clone') await downloadSpeak(); if (which !== 'speak') { await boot(); if (!st.cloneFiles) throw new Error('needs-clone-files'); } return status(); },
+      async download(which) { if (which === 'speak' || which === 'all') await downloadPhonon(); if (which !== 'speak') await downloadSpeak(); if (which === 'clone' || which === 'all') { await boot(); if (!st.cloneFiles) throw new Error('needs-clone-files'); } return status(); },
       cancel() { if (dlAbort) dlAbort.abort(); return Promise.resolve(); },
-      async remove() { await boot(); runGen++; [ttsPool, vcPool].forEach(p => p && p.dispose()); ttsPool = vcPool = null; speakP = cloneP = null; await store.del('kokoro:' + st.manifest.kokoro.sha256); for (const n of Object.keys(st.manifest.clone.files)) await store.del('clone:' + n); st.kokoro = null; st.cloneFiles = null; return status(); },
+      async remove() { await boot(); runGen++; [ttsPool, vcPool, pnPool].forEach(p => p && p.dispose()); ttsPool = vcPool = pnPool = null; speakP = cloneP = pnP = null; await store.del('kokoro:' + st.manifest.kokoro.sha256); for (const n of Object.keys(st.manifest.clone.files)) await store.del('clone:' + n); if (st.manifest.phonon) { const m = st.manifest.phonon; for (const e of [m.model, m.tokenizer, m.config, ...Object.values(m.voices)]) await store.del(pnKey(e)); } st.kokoro = null; st.cloneFiles = null; st.phonon = false; return status(); },
       addCloneFiles, fetchCloneFiles, onProgress: on('models:progress')
     }),
     llm: Object.freeze({ generate, cancel() { if (llmAbort) llmAbort.abort(); return Promise.resolve(); }, ready: () => Promise.resolve(true), aiState, aiSetup, lastWriter: () => lastWriter, aiwNote: () => aiwNote, ai: self.DSLAiWriter || null, onStatus: on('llm:status'), onDelta: on('llm:delta') }),

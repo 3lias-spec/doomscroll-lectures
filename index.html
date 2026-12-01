@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Doomscroll Lectures</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ffd23f'/%3E%3Ccircle cx='32' cy='38' r='18' fill='%232ec4b6'/%3E%3Ccircle cx='25' cy='34' r='4' fill='%23fff'/%3E%3Ccircle cx='39' cy='34' r='4' fill='%23fff'/%3E%3Cpath d='M32 8l18 7-18 7-18-7z' fill='%2316181d'/%3E%3C/svg%3E">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'sha256-DtZBNXvUerhHJnBV8uzwu7lKea9kF5o+dIngWKQfWEw=' 'sha256-TTbs1ZoM2rxMT3Covt24b/ODBn1kt33Tt66g+Ub4Sqs=' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co https://api.groq.com https://openrouter.ai https://api.elevenlabs.io https://en.wikipedia.org https://sv.wikipedia.org https://de.wikipedia.org https://fr.wikipedia.org https://es.wikipedia.org https://it.wikipedia.org https://nl.wikipedia.org https://da.wikipedia.org https://no.wikipedia.org https://fi.wikipedia.org https://pl.wikipedia.org https://pt.wikipedia.org https://commons.wikimedia.org https://upload.wikimedia.org; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'sha256-DtZBNXvUerhHJnBV8uzwu7lKea9kF5o+dIngWKQfWEw=' 'sha256-09IBIyEyo+c3tU33vWxew5IDFMdVAGp7AGdDnkuXfuM=' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co https://api.groq.com https://openrouter.ai https://api.elevenlabs.io https://en.wikipedia.org https://sv.wikipedia.org https://de.wikipedia.org https://fr.wikipedia.org https://es.wikipedia.org https://it.wikipedia.org https://nl.wikipedia.org https://da.wikipedia.org https://no.wikipedia.org https://fi.wikipedia.org https://pl.wikipedia.org https://pt.wikipedia.org https://commons.wikimedia.org https://upload.wikimedia.org; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="dsl-voice-server" content="">
 <script>
@@ -19,6 +19,7 @@
 <script src="engine/plot.js"></script>
 <script src="engine/pictures.js"></script>
 <script src="engine/cutout.js"></script>
+<script src="engine/phonon.js"></script>
 <script src="engine/writer.js"></script>
 <script src="engine/aiprompt.js"></script>
 <script src="engine/openrouter.js"></script>
@@ -367,7 +368,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 20px 28px;color:var(--muted);fon
       <label class="check"><input type="checkbox" id="gentle"> Go easy on this computer: use one voice worker, so games and other apps stay smooth. Voices take longer.</label>
       <label class="check"><input type="checkbox" id="gpuUse" checked> Use the graphics card for cloned voices when it is faster (never while the page is hidden or "Go easy" is on).</label>
     </div>
-    <p class="hint" id="aboutLine">Doomscroll Lectures. Everything runs in your browser. Nothing you paste, upload or record is sent anywhere, unless you connect Groq or sign in to OpenRouter in Settings to write your scripts (then the text you paste goes there) or ElevenLabs for voices (then the words of the lectures you voice go to ElevenLabs). For the pictures in history videos, only the names looked up go to Wikipedia. Pictures from Wikimedia Commons (free licences; artist and licence credited on each picture). Voices by Kokoro (Apache-2.0); cloned voices use Chatterbox Turbo (Resemble AI, MIT); both run on ONNX Runtime (Microsoft, MIT). <a href="#" id="licLink">Licences</a></p>
+    <p class="hint" id="aboutLine">Doomscroll Lectures. Everything runs in your browser. Nothing you paste, upload or record is sent anywhere, unless you connect Groq or sign in to OpenRouter in Settings to write your scripts (then the text you paste goes there) or ElevenLabs for voices (then the words of the lectures you voice go to ElevenLabs). For the pictures in history videos, only the names looked up go to Wikipedia. Pictures from Wikimedia Commons (free licences; artist and licence credited on each picture). Voices by Phonon (Gradium, Apache-2.0) and Kokoro (Apache-2.0); cloned voices use Chatterbox Turbo (Resemble AI, MIT); both run on ONNX Runtime (Microsoft, MIT). <a href="#" id="licLink">Licences</a></p>
     <div class="row"><button class="btn small" id="wipeBtn" type="button">Delete all my data</button><span class="grow"></span><button class="btn ink" id="closeSettings" type="button">Close</button></div>
   </div>
 </dialog>
@@ -484,7 +485,7 @@ const S = Object.assign({
   xp: 0, daily: { date: todayKey(), xp: 0 }, goal: 30,
   streak: { count: 0, best: 0, lastDay: null, freezes: 0 }, streakOn: false, hideGame: false,
   theme: 'notebook', voice: 'buttery', rate: 1.1, flip: false, rights: false,
-  style: 'duo', names: {}, studentVoice: 'af_bella',     // two characters (the teacher explains, the student asks) or one
+  style: 'duo', names: {}, studentVoice: 'pn_harper',     // two characters (the teacher explains, the student asks) or one
   lectures: [], cards: []
 }, load('dsl.v1', {}));
 const canStore = (() => { try { localStorage.setItem('dsl.probe', '1'); localStorage.removeItem('dsl.probe'); return true; } catch (e) { return false; } })();
@@ -770,13 +771,13 @@ function loadLecture(lec) {
 }
 /* who/what made the audio that's playing: drives the on-video label and the end-card credit */
 function creditFor(prof, rec) {
-  if (rec && rec.ai) return { kind: rec.ai.kind };
+  if (rec && rec.ai) return { kind: rec.ai.kind, preset: rec.ai.preset };
   if (rec && rec.clone) return { kind: 'clone' };
   if (rec) return { kind: 'recording' };
   if (prof.kind === 'clone' || prof.kind === 'recording') return { kind: 'none' };
-  return { kind: prof.kind };
+  return { kind: prof.kind, preset: prof.preset };
 }
-const liveCredit = () => ({ kind: activeVoice().kind });
+const liveCredit = () => ({ kind: activeVoice().kind, preset: activeVoice().preset });
 const credit = () => P.credit || liveCredit();
 function sceneProgress(now) {
   const s = P.lec.scenes[P.idx];
@@ -806,7 +807,7 @@ async function playFrom(i) {
   P.durs = P.lec.scenes.map(s => estDur(s)); P.wordsBy = null; P.turnsBy = null; P.sceneT = null; P.lineNow = null;
   if (isAI(prof)) return playAI(i, run);
   if (prof.kind === 'recording') { await playRecording(i, { run }); return; }
-  P.credit = { kind: prof.kind };
+  P.credit = { kind: prof.kind, preset: prof.preset };
   if ('speechSynthesis' in window) return playWebSpeech(i);
   playTimed(i);
 }
@@ -1954,7 +1955,7 @@ async function generate(focusLec) {
     const job = 'g' + uid();
     // voice each scene as soon as its text arrives, so the video is nearly ready when the script is
     const pv = playVoice(); let pvData = null, pvDone = 0, plDone = 0;
-    if (isAI(pv) && !isOnline(pv) && !isCloud(pv) && voiceUsable(pv) && engineState.speakReady) { try { pvData = await aiVoiceData(pv); } catch (e) { pvData = null; } }
+    if (isAI(pv) && !isOnline(pv) && !isCloud(pv) && voiceUsable(pv) && voicesReadyFor(pv)) { try { pvData = await aiVoiceData(pv); } catch (e) { pvData = null; } }
     const svData = pvData ? studentVoiceData(pv) : null;
     const off = window.app.llm.onDelta(({ job: j, text }) => {
       if (j !== job) return;
@@ -2350,7 +2351,7 @@ function tagVideo(buf, ext, text) {
 /* ============ Export (MP4/WebM with burned-in captions) ============ */
 let exportCancel = null;
 function metaText(cr) {
-  const voice = cr.kind === 'clone' ? 'AI voice clone' : cr.kind === 'builtin' ? 'AI voice (Kokoro)' : cr.kind === 'online' ? 'AI voices by ElevenLabs' : cr.kind === 'cloud' ? 'AI voices by Speechify' : cr.kind === 'recording' ? 'recorded by the creator' : 'none';
+  const voice = cr.kind === 'clone' ? 'AI voice clone' : cr.kind === 'builtin' ? (isClassicPreset(cr.preset) ? 'AI voice (Kokoro)' : 'AI voices (Phonon by Gradium)') : cr.kind === 'online' ? 'AI voices by ElevenLabs' : cr.kind === 'cloud' ? 'AI voices by Speechify' : cr.kind === 'recording' ? 'recorded by the creator' : 'none';
   const art = artCredit();
   const pc = picCredit();
   const pf = picFileCredits();
@@ -2369,8 +2370,8 @@ async function voiceoverForExport(prof) {
   if (job.done && job.rec) return job.rec;
   if (isOnline(prof) || isCloud(prof)) { if (!voiceUsable(prof)) throw new Error((isCloud(prof) ? cloudMissing(prof) : onlineMissing(prof)) + ' Or pick another voice.'); }
   else {
-    if (!engineState.speakReady) await refreshEngineState();
-    if (!engineState.speakReady) throw new Error('Download the AI voice first (under the video), or pick another voice.');
+    if (!voicesReadyFor(prof)) await refreshEngineState();
+    if (!voicesReadyFor(prof)) throw new Error('Load the AI voices first (under the video), or pick another voice.');
   }
   setStatus('#playStatus', 'Voicing the lecture before exporting…');
   const tick = setInterval(() => { const done = job.parts.filter(Boolean).length; setStatus('#playStatus', 'Voicing the lecture before exporting: scene ' + Math.min(job.parts.length, done + 1) + ' of ' + job.parts.length + '…'); }, 500);
@@ -2589,7 +2590,7 @@ async function exportVideo() {
 }
 
 /* ============ Voices: AI narrator, cloned voices, recordings, device voices ============ */
-const BUILTIN_VOICE = { id: 'v-narrator', name: 'Narrator', kind: 'builtin', preset: 'af_heart', rate: 1, pitch: 1, semis: 0, fx: 'none', browserURI: '', terms: false, cloned: false };
+const BUILTIN_VOICE = { id: 'v-narrator', name: 'Narrator', kind: 'builtin', preset: 'pn_hadley', rate: 1, pitch: 1, semis: 0, fx: 'none', browserURI: '', terms: false, cloned: false };
 const DEVICE_VOICE = { id: 'v-device', name: 'Device voice', kind: 'browser', rate: 1.05, pitch: 1, semis: 0, fx: 'none', browserURI: '', terms: false, cloned: false };
 /* Real voices, built in: Speechify through the app's own voice server (engine/realvoices.js), so nobody needs a key.
    The server's address is written into the page when the app is built; without one, these voices aren't offered. The
@@ -2607,8 +2608,22 @@ if (rvOn && !S.cloudAdded) {
   if (!S.activeVoice || S.activeVoice === BUILTIN_VOICE.id || !S.voices.some(v => v.id === S.activeVoice)) S.activeVoice = S.voices.find(v => v.kind === 'cloud').id;
   save();
 }
+/* v8.3: new built-in voices. Anyone still on the old defaults (Heart reading, Bella as the student) moves to the new ones
+   (Hadley and Harper), once; a classic voice someone picked stays theirs. */
+if (!S.v83voices) {
+  S.v83voices = 1;
+  S.voices.forEach(v => { if (v.kind === 'builtin' && (!v.preset || v.preset === 'af_heart')) v.preset = 'pn_hadley'; });
+  if (!S.studentVoice || S.studentVoice === 'af_bella') S.studentVoice = 'pn_harper';
+  save();
+}
 if (!S.voices.some(v => v.id === S.activeVoice)) S.activeVoice = S.voices[0].id;
 const activeVoice = () => S.voices.find(v => v.id === S.activeVoice) || S.voices[0];
+/* The built-in voices (engine/phonon.js) load once for everyone. The classic voices (Kokoro), which cloned voices are also
+   made from, load separately, only once a classic or cloned voice is used (by the narrator or teacher, or as the student). */
+const isClassicPreset = p => !/^pn_/.test(p || 'pn_');
+const duoNow = () => P.lec ? isDuo(P.lec) : S.style === 'duo';
+const needsClassic = v => !!v && (v.kind === 'clone' || (v.kind === 'builtin' && (isClassicPreset(v.preset) || (duoNow() && isClassicPreset(studentPreset())))));
+const voicesReadyFor = (v, st = engineState) => !!st.speakReady && (!needsClassic(v) || !!st.classicReady);
 const KIND_LABEL = { builtin: 'AI voice', clone: 'Cloned voice', recording: 'My recording', browser: 'Device voice', online: 'ElevenLabs', cloud: 'Speechify' };
 const isAI = v => v.kind === 'builtin' || v.kind === 'clone' || v.kind === 'online' || v.kind === 'cloud';
 const isCloud = v => !!v && v.kind === 'cloud';
@@ -2617,7 +2632,7 @@ const isOnline = v => !!v && v.kind === 'online';
 const EL = () => window.DSLEleven || null;
 const elReady = () => !!(EL() && EL().hasKey());
 let VOICE_LIST = [];
-const voiceSig = v => (v.kind === 'cloud' ? 'rv:' + (v.rvT || 'auto') + ':' + (v.rvS || 'auto') : v.kind === 'online' ? 'el:' + (v.elModel || 'eleven_v4') + ':' + (v.elT || '') + ':' + (v.elS || '') : v.kind === 'builtin' ? (v.preset || 'af_heart') : 'c' + (v.clonedAt || 0) + (v.cloneBase ? '-' + v.cloneBase : '')) + ':' + (+v.rate || 1);
+const voiceSig = v => (v.kind === 'cloud' ? 'rv:' + (v.rvT || 'auto') + ':' + (v.rvS || 'auto') : v.kind === 'online' ? 'el:' + (v.elModel || 'eleven_v4') + ':' + (v.elT || '') + ':' + (v.elS || '') : v.kind === 'builtin' ? (v.preset || 'pn_hadley') : 'c' + (v.clonedAt || 0) + (v.cloneBase ? '-' + v.cloneBase : '')) + ':' + (+v.rate || 1);
 const PREVIEW_LINE = 'Hi! I am your study buddy. Give me sixty seconds and this will finally make sense.';
 const voiceUsable = v => v.kind === 'clone' ? !!(v.cloned && v.terms) : v.kind === 'online' ? elReady() && !!v.elT && !!v.elS : v.kind === 'cloud' ? rvOn : true;
 const onlineMissing = v => !elReady() ? 'ElevenLabs voices need your ElevenLabs key: add it in Settings → Your own ElevenLabs account.' : !v.elT || !v.elS ? 'Pick a voice for each character in the Voice studio.' : '';
@@ -2828,7 +2843,7 @@ const VO = { jobs: new Map(), current: null };
 let engineState = { speakReady: false, cloneReady: false, threads: 0 };
 const narrHash = lec => lec.scenes.map(s => Array.isArray(s.lines) ? s.lines.map(l => l.who + '\u0003' + l.text).join('\u0004') : s.narration).join('\u0001');
 /* the student speaks with one of the built-in AI voices (Settings), at the teacher's speed */
-const studentPreset = () => /^[a-z]{2}_[a-z]+$/.test(S.studentVoice || '') ? S.studentVoice : 'af_bella';
+const studentPreset = () => /^[a-z]{2}_[a-z]+$/.test(S.studentVoice || '') ? S.studentVoice : 'pn_harper';
 const studentVoiceData = v => isOnline(v) ? { online: true, voiceId: v.elS } : isCloud(v) ? { cloud: true, voiceId: v.rvS } : ({ preset: studentPreset(), speed: +(v && v.rate) || 1 });
 const studentSig = v => isOnline(v) ? 'el' : isCloud(v) ? 'rv' : studentPreset() + ':' + (+(v && v.rate) || 1);
 async function refreshEngineState() {
@@ -2838,7 +2853,7 @@ async function refreshEngineState() {
 async function aiVoiceData(v) {
   if (v.kind === 'cloud') { await cloudPicks(v); return { cloud: true, t: v.rvT, s: v.rvS }; }
   if (v.kind === 'online') return { online: true, t: v.elT, s: v.elS, model: v.elModel || 'eleven_v4', speed: +v.rate || 1 };
-  if (v.kind === 'builtin') return { preset: v.preset || 'af_heart', speed: +v.rate || 1 };
+  if (v.kind === 'builtin') return { preset: v.preset || 'pn_hadley', speed: +v.rate || 1 };
   const d = await idb.get(cloneKey(v));
   if (!d || !d.voice || !d.voice.clone) throw new Error('This cloned voice isn\'t stored in this browser anymore. Create it again in the Voice studio.');
   return { clone: d.voice.clone, base: d.voice.base, speed: +v.rate || 1, key: v.id + ':' + (v.clonedAt || 0) };
@@ -2858,7 +2873,7 @@ async function readyNarration(job) {
   if (stored && stored.hash === job.hash) return stored;
   if (job.lec.id !== 'demo') return null;
   const s = await shippedNarration();
-  return s && s.lecture === job.lec.id && s.hash === job.hash ? { blob: s.blob, name: 'AI voice: ' + job.v.name, key: job.key + ':shipped', dur: s.dur, sync: s.sync, syncFor: s.syncFor, words: s.words, turns: s.turns, hash: s.hash, ai: { voiceId: job.v.id, kind: job.v.kind } } : null;
+  return s && s.lecture === job.lec.id && s.hash === job.hash ? { blob: s.blob, name: 'AI voice: ' + job.v.name, key: job.key + ':shipped', dur: s.dur, sync: s.sync, syncFor: s.syncFor, words: s.words, turns: s.turns, hash: s.hash, ai: { voiceId: job.v.id, kind: job.v.kind, preset: job.v.preset } } : null;
 }
 function getJob(lec, v) {
   const key = voKeyFor(lec, v), hash = narrHash(lec) + '\u0002' + voiceSig(v) + (isDuo(lec) ? '\u0002' + studentSig(v) : '');
@@ -2957,8 +2972,8 @@ async function runJob(job) {
   } else if (isCloud(job.v)) {
     if (!voiceUsable(job.v)) { job.error = new Error(cloudMissing(job.v)); notify(job); job.error = null; throw new Error('needs-server'); }
   } else {
-    if (!engineState.speakReady) await refreshEngineState();
-    if (!engineState.speakReady) { job.error = new Error('needs-model'); notify(job); job.error = null; throw new Error('needs-model'); }
+    if (!voicesReadyFor(job.v)) await refreshEngineState();
+    if (!voicesReadyFor(job.v)) { job.error = new Error('needs-model'); notify(job); job.error = null; throw new Error('needs-model'); }
   }
   // one lecture at a time: stop voicing anything else
   VO.jobs.forEach(j => { if (j !== job && j.started && !j.done) cancelJob(j); });
@@ -2987,7 +3002,7 @@ async function runJob(job) {
     bounds.push(len / SRA);
     let peak = 0; for (let i = 0; i < len; i++) peak = Math.max(peak, Math.abs(all[i]));
     if (peak > 0.95) { const k = 0.95 / peak; for (let i = 0; i < len; i++) all[i] *= k; }
-    job.rec = { blob: encodeWav(all, SRA), name: 'AI voice: ' + job.v.name, key: job.key + ':' + Date.now(), dur: len / SRA, sync: bounds, syncFor: job.lec.scenes.map(s => s.narration.length).join(','), words: job.parts.map(p => p.words || null), turns: job.parts.map(p => p.turns || null), hash: job.hash, ai: { voiceId: job.v.id, kind: job.v.kind } };
+    job.rec = { blob: encodeWav(all, SRA), name: 'AI voice: ' + job.v.name, key: job.key + ':' + Date.now(), dur: len / SRA, sync: bounds, syncFor: job.lec.scenes.map(s => s.narration.length).join(','), words: job.parts.map(p => p.words || null), turns: job.parts.map(p => p.turns || null), hash: job.hash, ai: { voiceId: job.v.id, kind: job.v.kind, preset: job.v.preset } };
     if (S.voices.some(x => x.id === job.v.id)) await idb.set(job.key, job.rec);
     job.done = true; notify(job);
     return job.rec;
@@ -3034,12 +3049,12 @@ async function playAI(i, run) {
       else if (e.message === 'needs-server') setStatus('#playStatus', cloudMissing(v), true);
       else if (e.message !== 'cancelled' && !(isCloud(v) && rvPaused())) setStatus('#playStatus', e.message, true);
     });
-    if (!isOnline(v) && !isCloud(v) && !engineState.speakReady) return;
+    if (!isOnline(v) && !isCloud(v) && !voicesReadyFor(v)) return;
   }
   if (job.done && job.rec) return playRecording(i, { run, rec: job.rec });
   const T = await loadTone(); await T.start();
   if (run !== speechRun) return;
-  P.credit = { kind: v.kind }; P.streaming = true; P.mode = 'audio'; P.wordsBy = []; P.turnsBy = [];
+  P.credit = { kind: v.kind, preset: v.preset }; P.streaming = true; P.mode = 'audio'; P.wordsBy = []; P.turnsBy = [];
   const n = P.lec.scenes.length;
   for (let k = i; k < n; k++) {
     setScene(k); P.audioProg = 0; P.waiting = !job.parts[k]; P.watched.add(k);
@@ -3065,16 +3080,20 @@ async function playAI(i, run) {
   P.streaming = false;
   finish();
 }
-const modelsReady = (which, st = engineState) => which === 'all' ? st.speakReady && st.cloneReady : which === 'clone' ? st.cloneReady : st.speakReady;
+const modelsReady = (which, st = engineState) => String(which).split('+').every(w => w === 'speak' ? st.speakReady : w === 'classic' ? st.classicReady : w === 'clone' ? st.cloneReady && st.classicReady : st.speakReady && st.classicReady && st.cloneReady);
 async function ensureVoiceModel(which, statusFn) {
   await refreshEngineState();
   if (engineState.engineError) throw new Error(engineState.engineError);
-  if (which !== 'clone' && !engineState.speakReady) {
-    statusFn && statusFn('Loading the voices (one time, about ' + Math.round((engineState.speakBytes || 83e6) / 1e6) + ' MB)…');
+  if (which !== 'clone' && which !== 'classic' && !engineState.speakReady) {
+    statusFn && statusFn('Loading the voices (one time, about ' + Math.round((engineState.speakBytes || 87e6) / 1e6) + ' MB)…');
     await downloadModels('speak'); await refreshEngineState();
   }
-  if (which !== 'speak' && !engineState.cloneReady) throw new Error('Cloned voices need the one-time setup first: see "One-time setup" above.');
-  return modelsReady(which);
+  if ((which === 'classic' || which === 'clone' || which === 'all') && !engineState.classicReady) {
+    statusFn && statusFn('Loading the classic voices (one time, about ' + Math.round((engineState.classicBytes || 123e6) / 1e6) + ' MB)…');
+    await downloadModels('classic'); await refreshEngineState();
+  }
+  if ((which === 'clone' || which === 'all') && !engineState.cloneReady) throw new Error('Cloned voices need the one-time setup first: see "One-time setup" above.');
+  return modelsReady(which === 'all' ? 'speak+clone' : which);
 }
 let dlRun = null;
 async function downloadModels(which) {
@@ -3087,7 +3106,7 @@ async function downloadModels(which) {
     $('#vmInfo').textContent = txt; setStatus('#voCloneStatus', txt);
     if ($('#studio').open && cbtBusy) { setStatus('#vsStatus', txt + ' (one time)'); $('#vsCloneBar').hidden = false; $('#vsCloneFill').style.width = Math.max(2, Math.round(100 * f)) + '%'; }
   });
-  dlRun = window.app.models.download(which).then(st => { engineState = st; return st; })
+  dlRun = (async () => { let st = engineState; for (const w of String(which).split('+')) st = await window.app.models.download(w); return st; })().then(st => { engineState = st; return st; })
     .finally(() => { off(); dlRun = null; $('#vsCloneBar').hidden = true; $('#vmBar').hidden = true; $('#vmCancel').hidden = true; $('#vmGet').disabled = false; renderModelBox(); renderVoPanel(); });
   return dlRun;
 }
@@ -3173,14 +3192,15 @@ async function renderAIPanel(v) {
     return renderCloudPanel(v, job, stored);
   }
   const lang = (P.lec.language || 'en').slice(0, 2).toLowerCase();
-  $('#voModelGo').hidden = st.speakReady;
-  $('#voCloneGo').hidden = !st.speakReady || ready || job.started;
+  $('#voModelGo').hidden = voicesReadyFor(v, st);
+  $('#voCloneGo').hidden = !voicesReadyFor(v, st) || ready || job.started;
   $('#voCloneStop').hidden = !job.started || job.done;
   $('#voCloneGo').disabled = !voiceUsable(v);
   const parts = [];
   if (!voiceUsable(v)) parts.push('Finish this voice in the Voice studio first.');
   else if (ready) parts.push('Voiced (' + fmtTime(stored.dur || 0) + '). Press Play.');
-  else if (!st.speakReady) parts.push('The voices are loading (one time, about ' + Math.round((st.speakBytes || 83e6) / 1e6) + ' MB).');
+  else if (!st.speakReady) parts.push('The voices are loading (one time, about ' + Math.round((st.speakBytes || 87e6) / 1e6) + ' MB).');
+  else if (!voicesReadyFor(v, st)) parts.push('This classic voice loads once (about ' + Math.round((st.classicBytes || 123e6) / 1e6) + ' MB).');
   else if (v.kind === 'clone' && !st.cloneReady) parts.push('This cloned voice needs its one-time setup again. Open the Voice studio.');
   else if (job.error) parts.push(job.error.message);
   else if (!job.started) parts.push('Voices all ' + P.lec.scenes.length + ' scenes on your device. Playback can start after the first scene.');
@@ -3249,7 +3269,7 @@ function renderStudio() {
   $('#vsKindCloud').hidden = !rvOn; $('#vsCloud').hidden = v.kind !== 'cloud'; if (v.kind === 'cloud') fillCloudVoices(v);
   const ps = $('#vsPreset');
   if (ps && !ps.options.length) { let grp = null, og = null; VOICE_LIST.forEach(x => { if (x.group !== grp) { grp = x.group; og = document.createElement('optgroup'); og.label = grp; ps.append(og); } const o = el('option', null, x.name); o.value = x.id; og.append(o); }); }
-  if (ps) ps.value = v.preset || 'af_heart';
+  if (ps) ps.value = v.preset || 'pn_hadley';
   if (v.kind === 'clone') renderCloneFilesBox();
   fillBrowserVoices(v.browserURI);
   $('#vsPitch').value = v.pitch || 1; $('#vsPitchTxt').textContent = (+v.pitch || 1).toFixed(2) + '×';
@@ -3335,7 +3355,7 @@ async function previewAI(v) {
   if (cbtBusy) return setStatus('#vsStatus', 'The voice engine is busy. Try again in a moment.', true);
   const btn = $('#vsPreview'); btn.disabled = true; cbtBusy = 'preview';
   try {
-    if (!isOnline(v) && !isCloud(v)) await ensureVoiceModel(v.kind === 'clone' ? 'all' : 'speak', t => setStatus('#vsStatus', t));
+    if (!isOnline(v) && !isCloud(v)) await ensureVoiceModel(v.kind === 'clone' ? 'all' : needsClassic(v) ? 'classic' : 'speak', t => setStatus('#vsStatus', t));
     if (isCloud(v)) await cloudPicks(v);
     const key = v.id + ':' + voiceSig(v) + (isOnline(v) || isCloud(v) ? ':' + castNow().t + ':' + castNow().s + ':' + duoOn() : '');
     let wav = previewCache.get(key);
@@ -3453,7 +3473,7 @@ function autoVoice() {
 function autoVoiceWith(v) {
   if (!isAI(v) || !voiceUsable(v)) return;
   const job = getJob(P.lec, v);
-  if (!engineState.speakReady || isOnline(v)) {      // voices not loaded yet, or real voices (which cost the viewer characters): only a ready-made narration
+  if (!voicesReadyFor(v) || isOnline(v)) {      // voices not loaded yet, or real voices (which cost the viewer characters): only a ready-made narration
     if (!job.done && !job.started) readyNarration(job).then(r => { if (r && !job.done && !job.started) { job.rec = r; job.done = true; notify(job); } }).catch(() => {});
     return;
   }
@@ -3489,7 +3509,7 @@ $('#checkBtn').onclick = async () => {
     row('device', 'Device', c.device.cores + ' cores' + (c.device.memory ? ', ' + (c.device.memory >= 8 ? '8 GB or more' : c.device.memory + ' GB') + ' of memory' : '') + ', up to ' + c.device.speechWorkers + (c.device.speechWorkers === 1 ? ' voice worker' : ' voice workers'));
     row('voices', 'Voices', c.voices.ready ? 'ready' + (c.voices.seconds != null ? (c.voices.from === 'download' ? ', downloaded ' : ', loaded from this browser ') + sec(c.voices.seconds) + ' after the page opened' : '') : 'not loaded yet');
     if (c.speech && !c.speech.error) {
-      const per = c.speech.compute / c.speech.audio, w = c.device.speechWorkers;
+      const per = c.speech.compute / c.speech.audio, w = c.speech.workers || c.device.speechWorkers;
       row('speech', 'Voice speed', sec(c.speech.audio) + ' of speech in ' + sec(c.speech.compute) + ' on one worker, so a 60-second video takes roughly ' + sec(60 * per / w) + ' to voice' + (c.speech.start === 'blob' ? ' (engine started the fallback way)' : ''));
     } else row('speech', 'Voice speed', c.voices.ready ? 'couldn\'t be measured (' + (c.speech && c.speech.error || 'no result') + ')' : 'skipped, because the voices aren\'t loaded yet');
     // sound and picture: the same choices an export makes
@@ -3721,7 +3741,7 @@ $('#aiSetupBtn').addEventListener('click', async () => {
 renderAiInfo();
 $('#gentle').addEventListener('change', e => { S.gentle = e.target.checked; save(); if (window.app.setGentle) window.app.setGentle(S.gentle); });
 $('#gpuUse').addEventListener('change', e => { S.gpu = e.target.checked; save(); if (window.app.setGpu) window.app.setGpu(S.gpu); });
-$('#vmGet').onclick = async () => { try { await downloadModels('speak'); autoVoice(); } catch (e) { $('#vmInfo').textContent = cleanErr(e); } };
+$('#vmGet').onclick = async () => { try { await downloadModels(needsClassic(activeVoice()) ? 'speak+classic' : 'speak'); autoVoice(); } catch (e) { $('#vmInfo').textContent = cleanErr(e); } };
 $('#vmCancel').onclick = () => window.app.models.cancel();
 $('#vmRemove').onclick = async () => {
   const b = $('#vmRemove');
@@ -3744,7 +3764,7 @@ async function startup() {
   if (window.app.setGpu) window.app.setGpu(S.gpu !== false);
   renderSetupCard(); renderModelBox(); autoVoice(); renderVoPanel(); rvRefresh();
   // load the voices right away, in the background, so the first video doesn't have to wait for them
-  if (!engineState.speakReady && !engineState.engineError) { try { await downloadModels('speak'); } catch (e) { setStatus('#voCloneStatus', cleanErr(e), true); } }
+  if (!voicesReadyFor(activeVoice()) && !engineState.engineError) { try { await downloadModels(needsClassic(activeVoice()) ? 'speak+classic' : 'speak'); } catch (e) { setStatus('#voCloneStatus', cleanErr(e), true); } }
   autoVoice();      // nothing is voiced on opening the page: the example's narration ships with it
 }
 
@@ -3867,7 +3887,7 @@ $('#vsCloneMake').onclick = createClone;
 $('#studio').addEventListener('close', () => { stopMic(false); autoVoice(); });
 $('#voCloneGo').onclick = voiceLecture;
 $('#voCloneStop').onclick = () => { const j = getJob(P.lec, activeVoice()); cancelJob(j); stopPlayback(true); setStatus('#voCloneStatus', 'Stopped.'); renderVoPanel(); };
-$('#voModelGo').onclick = async () => { try { await downloadModels('speak'); autoVoice(); renderVoPanel(); } catch (e) { setStatus('#voCloneStatus', cleanErr(e), true); } };
+$('#voModelGo').onclick = async () => { try { await downloadModels(needsClassic(activeVoice()) ? 'speak+classic' : 'speak'); autoVoice(); renderVoPanel(); } catch (e) { setStatus('#voCloneStatus', cleanErr(e), true); } };
 $('#vsDelete').onclick = () => {
   if (S.voices.length < 2) return;
   if ($('#vsDelete').dataset.armed !== editId) { $('#vsDelete').dataset.armed = editId; $('#vsDelete').textContent = 'Click again to delete'; return; }
@@ -3901,7 +3921,7 @@ $('#voSync').onclick = async () => {
 document.addEventListener('keydown', e => { if (P.syncing && e.code === 'Space' && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) { e.preventDefault(); syncTap(); } });
 $('#flip').checked = S.flip; $('#flip').addEventListener('change', e => { S.flip = e.target.checked; save(); });
 /* ---- the characters: two or one, their names, whose pictures the slots show, and the student's voice ---- */
-const STUDENT_VOICES = [['af_bella', 'Bella'], ['af_heart', 'Heart'], ['af_sarah', 'Sarah'], ['af_sky', 'Sky'], ['af_aoede', 'Aoede'], ['af_kore', 'Kore'], ['af_nova', 'Nova'], ['am_michael', 'Michael'], ['am_fenrir', 'Fenrir'], ['am_puck', 'Puck'], ['am_echo', 'Echo'], ['am_eric', 'Eric']];
+const STUDENT_VOICES = [['pn_harper', 'Harper'], ['pn_zoey', 'Zoey'], ['pn_hadley', 'Hadley'], ['pn_delia', 'Delia'], ['pn_juniper', 'Juniper'], ['pn_everly', 'Everly'], ['pn_maeve', 'Maeve (British)'], ['pn_pippa', 'Pippa (British)'], ['pn_imogen', 'Imogen (British)'], ['pn_elodie', 'Elodie (British)'], ['pn_freya', 'Freya (British)'], ['pn_lottie', 'Lottie (British)'], ['pn_bryony', 'Bryony (British)'], ['pn_snowqueen', 'Snow Queen'], ['af_bella', 'Bella'], ['af_heart', 'Heart'], ['af_sarah', 'Sarah'], ['af_sky', 'Sky'], ['af_aoede', 'Aoede'], ['af_kore', 'Kore'], ['af_nova', 'Nova'], ['am_michael', 'Michael'], ['am_fenrir', 'Fenrir'], ['am_puck', 'Puck'], ['am_echo', 'Echo'], ['am_eric', 'Eric']];
 function renderCast() {
   const duo = duoOn(), c = castNow();
   document.querySelectorAll('input[name=cast]').forEach(r => { r.checked = r.value === (duo ? 'duo' : 'solo'); });
@@ -3914,8 +3934,8 @@ function renderCast() {
   $('#nameT').placeholder = (CHAR_ART && CHAR_ART.name) || 'Yuki'; $('#nameS').placeholder = (CHAR_ART2 && CHAR_ART2.name) || 'Momo';
   const sel = $('#studentVoiceSel');
   if (!sel.options.length) {
-    const list = VOICE_LIST.length ? VOICE_LIST.map(x => [x.id, x.name]) : STUDENT_VOICES;
-    list.forEach(([id, name]) => { const o = el('option', null, name); o.value = id; sel.append(o); });
+    if (VOICE_LIST.length) { let grp = null, og = null; VOICE_LIST.forEach(x => { if (x.group !== grp) { grp = x.group; og = document.createElement('optgroup'); og.label = grp; sel.append(og); } const o = el('option', null, x.name); o.value = x.id; og.append(o); }); }
+    else STUDENT_VOICES.forEach(([id, name]) => { const o = el('option', null, name); o.value = id; sel.append(o); });
   }
   sel.value = studentPreset();
   // the built-in pictures and their artist, with a link to the artist's page
@@ -3949,10 +3969,11 @@ $('#autoCut').checked = S.autoCut !== false; $('#autoCut').addEventListener('cha
 $('#recut').onclick = recutAll; $('#recut').hidden = !Object.keys(userImgs).length && !Object.keys(userImgs2).length;
 $('#exportSize').value = S.exportSize === 'hd' ? 'hd' : 'small'; $('#exportSize').addEventListener('change', e => { S.exportSize = e.target.value; save(); });
 $('#resetChar').onclick = () => { if (picWho === 's') userImgs2 = {}; else userImgs = {}; saveChars(); };
-$('#genBtn').onclick = () => { window.app.tts.warm(activeVoice().kind).catch(() => {}); generate(null); };   // the voice engine gets ready while the script is written
+const warmKind = v => v.kind === 'builtin' && !isClassicPreset(v.preset) ? 'phonon' : v.kind;      // which engine to get ready for a voice
+$('#genBtn').onclick = () => { if (voicesReadyFor(activeVoice())) window.app.tts.warm(warmKind(activeVoice())).catch(() => {}); generate(null); };   // the voice engine gets ready while the script is written
 // it already starts getting ready when text is pasted or typed, so the first scene is voiced sooner after "Make my video"
 let warmedAt = 0;
-$('#src').addEventListener('input', () => { if (Date.now() - warmedAt < 25000 || !engineState.speakReady || generating) return; warmedAt = Date.now(); window.app.tts.warm(activeVoice().kind).catch(() => {}); });
+$('#src').addEventListener('input', () => { const v = activeVoice(); if (Date.now() - warmedAt < 25000 || !voicesReadyFor(v) || generating) return; warmedAt = Date.now(); window.app.tts.warm(warmKind(v)).catch(() => {}); });
 $('#playBtn').onclick = () => { P.react = null; if (!P.lec._watchedXP) P.watched = new Set(); playFrom(P.mode === 'ended' ? 0 : P.idx); };
 $('#stopBtn').onclick = () => { if (P.exporting && exportCancel) { stopPlayback(true); exportCancel(); return; } stopPlayback(false); };
 $('#prevBtn').onclick = () => { const playing = ['tts', 'speech', 'timed', 'audio'].includes(P.mode); if (playing) playFrom(Math.max(0, P.idx - 1)); else { P.mode = 'idle'; P.idx = Math.max(0, P.idx - 1); } };
