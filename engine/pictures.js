@@ -6,8 +6,11 @@
    and names. resolve() then finds each article's picture and keeps it in this browser.
 
    What may be shown, and what never is:
-   - Only pictures in the public domain or under CC0, stored on Wikimedia Commons and served from upload.wikimedia.org:
-     the article's own main picture or, failing that, another picture in the same article.
+   - Only freely licensed pictures stored on Wikimedia Commons and served from upload.wikimedia.org: public domain, CC0,
+     CC BY or CC BY-SA (never non-commercial, no-derivatives or GFDL-only), the article's own main picture or, failing
+     that, another picture in the same article. A Creative Commons picture is used only when its artist is named, and the
+     artist, the licence and Wikimedia Commons are shown under it for as long as it is on screen (and written into the
+     video file), as those licences ask.
    - Wars and other violent topics (the text, the scene or the article's categories say so): only paintings, drawings,
      maps, documents and portraits, never photos.
    - Never anything the picture's description or categories mark as gory, nude or a hate symbol, never a picture with
@@ -48,14 +51,19 @@
     if (max && t.length > max) { const c = t.slice(0, max), k = c.lastIndexOf(' '); t = (k > max * 0.5 ? c.slice(0, k) : c).replace(/[\s,;:(–-]+$/, '') + '…'; }
     return t;
   }
-  /** 'Public domain', 'CC0', or '' for anything else (anything that needs credit or sharing alike is never used) */
+  /** 'Public domain', 'CC0', 'CC BY 4.0', 'CC BY-SA 3.0' …, or '' for anything else (non-commercial, no-derivatives,
+      GFDL-only, unknown) */
   function licenseOf(ext) {
     if (!ext || typeof ext !== 'object') return '';
     const lic = val(ext, 'License').toLowerCase().trim(), short = plain(val(ext, 'LicenseShortName'), 80);
     if (/^cc0\b|^cc-zero\b/.test(lic) || /^(?:cc0|cc zero|cc-zero)\b/i.test(short)) return 'CC0';
     if (lic === 'pd' || /^pd[-\s]/.test(lic) || /^(?:public domain|pd)\b/i.test(short)) return 'Public domain';
-    return '';
+    const m = /^cc-by(-sa)?-([1-4]\.[0-5])(?:-[a-z0-9-]+)?$/.exec(lic) || (!lic && /^CC BY(-SA)? ([1-4]\.[0-5])(?:\s+[a-z]{2,10})?$/i.exec(short));
+    return m ? 'CC BY' + (m[1] ? '-SA' : '') + ' ' + m[2] : '';
   }
+  /** a licence the app may show (what licenseOf() gives), for checking a stored picture */
+  const licOk = lic => typeof lic === 'string' && /^(?:Public domain|CC0|CC BY(?:-SA)? [1-4]\.[0-5])$/.test(lic);
+  const needsCredit = lic => /^CC BY/.test(lic);
   const fileName = t => String(t || '').replace(/^(?:File|Image|Fil|Bild|Datei|Fichier|Archivo|Plik|Bestand|Ficheiro|Tiedosto|Kuva):/i, '').replace(/_/g, ' ').trim();
 
   /* ---------- what a picture is, and whether it may be shown ---------- */
@@ -91,7 +99,8 @@
   /** '' when the picture may be shown, else why not. strict: a war or other violent topic */
   function verdict(i, strict) {
     if (!i || !i.extmetadata) return 'no information';
-    if (!licenseOf(i.extmetadata)) return 'not public domain';
+    const lic = licenseOf(i.extmetadata); if (!lic) return 'not a free licence';
+    if (needsCredit(lic) && !artistOf(i)) return 'no artist to credit';
     if (/personality|nazi|swastika/i.test(val(i.extmetadata, 'Restrictions'))) return 'restricted';
     const f = flags(i);
     if (GRAPHIC.test(f.t)) return 'graphic';
@@ -326,6 +335,6 @@
     return k;
   }
 
-  const api = Object.freeze({ HOSTS, LANGS, apiOf, licenseOf, kindOf, verdict, thumbOk, fileOk, livingCats, conflictCats, plain, creditOf, similar, pick, resolve, WIDTH });
+  const api = Object.freeze({ HOSTS, LANGS, apiOf, licenseOf, licOk, kindOf, verdict, thumbOk, fileOk, livingCats, conflictCats, plain, creditOf, similar, pick, resolve, WIDTH });
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.DSLPictures = api;
 })(typeof self !== 'undefined' ? self : this);

@@ -33,11 +33,21 @@
   function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
   const DANGLE = /\s+(?:and|or|but|of|to|from|with|the|a|an|by|for|in|on|at|as|that|which|who|whose|its|their|was|were|is|are|be|och|eller|men|av|till|från|med|i|på|som|att|den|det|en|ett|är|var)$/i;
   const undangle = s => { let t = String(s).replace(/[,;:–-]+$/, '').trim(), prev; do { prev = t; t = t.replace(DANGLE, '').replace(/[,;:–-]+$/, '').trim(); } while (t !== prev); return t; };
+  /* A sentence too long for a short video is shortened at a clause break: a semicolon, a dash, or a comma between two
+     real clauses ("…in Africa, and this led to…"), never at a comma inside a list ("military, economic, political and
+     cultural": "this led to military, economic." makes no sense). With no clause break in reach the whole sentence is
+     said: a long line beats one that stops mid-thought. */
+  const CONJ = /^(?:and|or|but|och|eller|men)\s+/i, ITEM = /,|\s(?:and|or|och|eller)\s/i;
   function cutWords(s, max) {
-    const w = String(s).trim().split(/\s+/); if (w.length <= max + 4) return String(s).trim();
-    let out = w.slice(0, max).join(' ');
-    const lastComma = out.lastIndexOf(','); if (lastComma > out.length * 0.45) out = out.slice(0, lastComma);
-    return undangle(out);
+    const t = String(s).trim(); if (t.split(/\s+/).length <= max + 4) return t;
+    const count = x => x.trim().split(/\s+/).filter(Boolean).length;
+    let best = -1; const re = /\s*;\s|\s[–—]\s|,\s/g; let m;
+    while ((m = re.exec(t))) {
+      const n = count(t.slice(0, m.index)); if (n < Math.min(8, max * 0.4) || n > max + 4) continue;
+      if (m[0].startsWith(',') && (count(t.slice(0, m.index).split(',').pop()) < 4 || count(t.slice(m.index + m[0].length).replace(CONJ, '').split(ITEM)[0]) < 4)) continue;
+      best = m.index;
+    }
+    return best > 0 ? undangle(t.slice(0, best)) : t;
   }
   const endDot = s => { s = String(s).trim().replace(/\s+([,.;:!?])/g, '$1'); return /[.!?]$/.test(s) ? s : s + '.'; };
   function shortPhrase(s, maxChars) {
@@ -290,7 +300,26 @@
      after it, waits in the "pause and guess" scene and sums up in the recap. */
   const nameOf = (v, d) => { const t = String(v || '').replace(/[^\p{L}\p{N} '’-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 20); return t || d; };
   const lcFirst = t => t ? t.charAt(0).toLowerCase() + t.slice(1) : t;
-  const cutLine = (t, n) => { t = String(t).replace(/\s+/g, ' ').trim(); if (t.length <= n) return t; const c = t.slice(0, n); const k = c.lastIndexOf(' '); return (k > n * 0.5 ? c.slice(0, k) : c).replace(/[\s,;:]+$/, '') + '.'; };
+  /* a line longer than the caption bubble holds is said as several lines, split where a speaker would pause: at a
+     sentence end, then a semicolon or colon, a comma or dash, before "and/which/because…", and only then at any space.
+     Nothing is ever dropped (a cut-off line like "This led to military, economic." makes no sense). */
+  const BREAKS = [/[.!?…]["”’)]?(?=\s)/g, /[;:](?=\s)/g, /[,—–](?=\s)/g, /(?=\s(?:and|or|but|which|who|whose|that|because|while|whereas|although|so|then|when|where|och|eller|men|som|eftersom|medan|fast|så|när|där)\s)/gi, /(?=\s)/g];
+  const splitLine = (t, n) => {
+    t = String(t).replace(/\s+/g, ' ').trim();
+    const out = [];
+    while (t.length > n) {
+      let k = -1;
+      for (const re of BREAKS) {
+        re.lastIndex = 0; let m;
+        while ((m = re.exec(t)) && m.index < n) { const e = m.index + m[0].length; if (e >= n * 0.35 && e <= n) k = e; if (!m[0].length) re.lastIndex++; }
+        if (k > 0) break;
+      }
+      if (k <= 0) k = n;                                   // one enormous word: split it where it has to be
+      out.push(t.slice(0, k).trim()); t = t.slice(k).trim();
+    }
+    if (t) out.push(t);
+    return out;
+  };
   function talkItThrough(scenes, c) {
     const N = { t: nameOf(c.names && c.names.t, 'Yuki'), s: nameOf(c.names && c.names.s, 'Momo') };
     const sv = c.sv, term = c.term || '';
@@ -302,30 +331,31 @@
       askMore: ['Och vad kommer sen?', 'Fortsätt, jag hänger med.', 'Berätta mer.', 'Okej, vad händer sen?'],
       react: ['Aha, det låter logiskt.', 'Okej, jag fattar.', 'Oj, det visste jag inte.', 'Smart.', 'Det är faktiskt rätt coolt.'],
       hookWholeT: 'Vi går igenom det tillsammans, steg för steg.',
-      between: ['Mm.', 'Okej…', 'Japp.'],
+      between: ['Jaha.', 'Okej…', 'Japp.'],
       predictS: 'Hmm... ge mig en sekund.', exampleS: 'Kan du visa ett exempel?',
       recapS: 'Jag sammanfattar: ', recapT: 'Precis. Du har fattat det.', questionS: 'Lätt! Tror jag…',
       recapCut: /^(?:snabb sammanfattning)[.:]\s*/i
     } : {
-      hook: () => N.t + ', what ' + c.isAre(term) + ' ' + c.withA(term) + ', really?', hookT: 'Give me one minute, and you will explain it yourself.',
-      hwHook: N.t + ', I am stuck on this task. Where do I even start?', hwHookT: 'Then let us crack the method together.',
+      hook: () => N.t + ', what ' + c.isAre(term) + ' ' + c.withA(term) + ', really?', hookT: "Give me one minute, and you'll explain it yourself.",
+      hwHook: N.t + ", I'm stuck on this task. Where do I even start?", hwHookT: "Then let's crack the method together.",
       stakes: () => (c.isAre(term) === 'are' ? 'Why do ' : 'Why does ') + c.withA(term) + ' even matter?', loop: 'Deal.',
       ask: [t => t ? 'So what ' + c.isAre(t) + ' ' + c.withA(t) + '?' : 'So what does that mean?', () => 'Okay, and then?', () => 'Wait, what does that mean?', () => 'How does that work?'],
-      askMore: ['And what comes next?', 'Go on, I am listening.', 'Tell me more.', 'Okay, what happens then?'],
-      react: ['Oh, that actually makes sense.', 'Okay, got it.', 'Huh, I did not know that.', 'Clever.', 'That is actually pretty cool.'],
-      hookWholeT: 'Let us go through it together, step by step.',
-      between: ['Mm-hm.', 'Okay…', 'Right.'],
+      askMore: ['And what comes next?', "Go on, I'm listening.", 'Tell me more.', 'Okay, what happens then?'],
+      react: ['Oh, that actually makes sense.', 'Okay, got it.', "Huh, I didn't know that.", 'Clever.', "That's actually pretty cool."],
+      hookWholeT: "Let's go through it together, step by step.",
+      between: ['I see.', 'Okay…', 'Right.'],
       predictS: 'Hmm... give me a second.', exampleS: 'Can you show me an example?',
-      recapS: 'Let me sum it up: ', recapT: 'Exactly. You have got it.', questionS: 'Easy! I think…',
+      recapS: 'Let me sum it up: ', recapT: "Exactly. You've got it.", questionS: 'Easy! I think…',
       recapCut: /^(?:quick recap|so)[.:,]?\s*/i
     };
-    // a long explanation is said in two parts, with a short "mm-hm" from the student in between
+    // a long explanation is said in two parts, with a short "I see" from the student in between
     const teach = (txt, k) => {
       const parts = String(txt).split(/(?<=[.!?])\s+/).filter(Boolean);
-      if (parts.length < 2 || txt.split(/\s+/).length <= 24) return [{ who: 't', text: cutLine(txt, 220) }];
+      const say = x => splitLine(x, 220).map(text => ({ who: 't', text }));
+      if (parts.length < 2 || txt.split(/\s+/).length <= 24) return say(txt);
       let best = 1, bestD = 1e9, acc = 0; const total = txt.length;
       for (let i = 1; i < parts.length; i++) { acc += parts[i - 1].length + 1; const d = Math.abs(acc - total / 2); if (d < bestD) { bestD = d; best = i; } }
-      return [{ who: 't', text: cutLine(parts.slice(0, best).join(' '), 220) }, { who: 's', text: L.between[k % L.between.length] }, { who: 't', text: cutLine(parts.slice(best).join(' '), 220) }];
+      return [...say(parts.slice(0, best).join(' ')), { who: 's', text: L.between[k % L.between.length] }, ...say(parts.slice(best).join(' '))];
     };
     let nc = 0;
     scenes.forEach((sc, i) => {
@@ -335,7 +365,8 @@
       else if (sc.type === 'loop') { lines.push(...teach(n, i), { who: 's', text: L.loop }); }
       else if (sc.type === 'concept') {
         // the thing asked about, spelled as the teacher says it ("the French Revolution", "cytoplasm")
-        const said = w => { const m = new RegExp('(?:^|[^\\p{L}])(' + String(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')(?![\\p{L}])', 'iu').exec(n); return m ? lcFirst(m[1]) : lcFirst(w); };
+        const said = w => { const m = new RegExp('(?:^|[^\\p{L}])(' + String(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')(?![\\p{L}])', 'iu').exec(n); return keep(m ? m[1] : w); };
+        const keep = t => c.named && c.named(String(t).split(/\s/)[0]) ? t : lcFirst(t);
         const card = sc.screen && sc.screen.terms && sc.screen.terms[0] && sc.screen.terms[0].term;
         const head = sc.screen && sc.screen.title && !/[=^]/.test(sc.screen.title) && sc.screen.title.split(/\s+/).length <= 4 ? sc.screen.title : '';
         const t = card ? said(card) : !c.whole && head ? said(head) : '';
@@ -349,7 +380,7 @@
       else if (sc.type === 'recap') {
         // a long sum-up is said in a few lines, each ending at a full stop (never cut in the middle of a sentence)
         const parts = [];
-        for (const sn of (L.recapS + n.replace(L.recapCut, '')).split(/(?<=[.!?])\s+/)) { if (parts.length && (parts[parts.length - 1] + ' ' + sn).length <= 220) parts[parts.length - 1] += ' ' + sn; else parts.push(cutLine(sn, 220)); }
+        for (const sn of (L.recapS + n.replace(L.recapCut, '')).split(/(?<=[.!?])\s+/)) { if (parts.length && (parts[parts.length - 1] + ' ' + sn).length <= 220) parts[parts.length - 1] += ' ' + sn; else parts.push(...splitLine(sn, 220)); }
         lines.push(...parts.map(t => ({ who: 's', text: t })), { who: 't', text: L.recapT });
       }
       else if (sc.type === 'question') { lines.push(...teach(n, i), { who: 's', text: L.questionS }); }
@@ -431,6 +462,9 @@
     })();
     const headWords = new Set(words(heading).filter(w => !STOP.has(w)).map(stem));
     const secHeads = prepped.heads.map(h => ' ' + words(h).filter(w => !STOP.has(w)).map(stem).join(' ') + ' ');
+    // a name or a proper adjective: the text itself writes it with a capital in the middle of a sentence ("…allowed French
+    // troops…", "the CFA franc"), so it keeps that capital wherever it is said ("French intervention", never "french")
+    const named = w => /^\p{Lu}/u.test(w || '') && new RegExp('[\\p{Ll},;:]\\s+' + String(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\p{L}])', 'u').test(String(text));
     const phraseCount = new Map(), firstSeen = new Map(), variants = new Map();
     const display = { has: k => variants.has(k), set: (k, v) => { if (!variants.has(k)) variants.set(k, new Map([[v, 1]])); }, get: k => {
       const m = variants.get(k); if (!m) return undefined; let best = null, bv = -1; m.forEach((c, v) => { if (c > bv) { best = v; bv = c; } }); return best; } };
@@ -447,7 +481,7 @@
           phraseCount.set(key, (phraseCount.get(key) || 0) + 1);
           if (!firstSeen.has(key)) firstSeen.set(key, si);
           // a capital that only starts the sentence doesn't count as the term's spelling
-          const spelled = i === 0 && /^\p{Lu}\p{Ll}/u.test(span[0]) ? [span[0].toLowerCase(), ...span.slice(1)].join(' ') : span.join(' ');
+          const spelled = i === 0 && /^\p{Lu}\p{Ll}/u.test(span[0]) && !named(span[0]) ? [span[0].toLowerCase(), ...span.slice(1)].join(' ') : span.join(' ');
           const vm = variants.get(key) || new Map(); vm.set(spelled, (vm.get(spelled) || 0) + (i === 0 ? 0.5 : 1)); variants.set(key, vm);
         }
       }
@@ -507,7 +541,7 @@
       terms.push(t);
     }
     let topic = terms[0] ? terms[0].disp : (sv ? 'det här ämnet' : 'this topic');
-    const lowerFirst = t => /^\p{Lu}\p{Ll}+(?:\s|$)/u.test(t) && !/^(?:I|[A-ZÅÄÖ]{2,})\b/.test(t) && words(t).length > 1 ? t.charAt(0).toLowerCase() + t.slice(1) : t;
+    const lowerFirst = t => /^\p{Lu}\p{Ll}+(?:\s|$)/u.test(t) && !/^(?:I|[A-ZÅÄÖ]{2,})\b/.test(t) && words(t).length > 1 && !named(t.split(/\s/)[0]) ? t.charAt(0).toLowerCase() + t.slice(1) : t;
     let subject = '';
     if (heading) { subject = lowerFirst(heading.replace(/[.:]+$/, '')); if (/^\p{Lu}\p{Ll}+$/u.test(subject) && new RegExp('(?:^|[^\\p{L}])' + subject.toLowerCase() + '(?![\\p{L}])', 'u').test(String(text).slice(subject.length))) subject = subject.toLowerCase(); }
     else if (terms[0] && subj0 && wc(subj0) >= 2 && (' ' + subj0Key + ' ').includes(' ' + terms[0].key + ' ')) {
@@ -609,12 +643,12 @@
     } : {
       hookQ: t => 'What ' + isAre(t) + ' ' + withA(t) + ', really?', hookBig: t => shortPhrase('What ' + isAre(t) + ' ' + withA(t), 39) + '?',
       hookSay: t => 'Do you actually know what ' + withA(t) + ' ' + isAre(t) + '? In a minute, you will.',
-      hookWhole: t => 'Do you actually know what ' + withA(t) + ' ' + isAre(t) + '? Let us go through it together, step by step.',
+      hookWhole: t => 'Do you actually know what ' + withA(t) + ' ' + isAre(t) + "? Let's go through it together, step by step.",
       stakes: t => 'Once you get ' + t + ', the rest of this topic gets much easier.',
-      loop: (a, b) => 'By the end, you will be able to explain ' + a + (b ? ' and ' + b : '') + ' in your own words.',
+      loop: (a, b) => "By the end, you'll be able to explain " + a + (b ? ' and ' + b : '') + ' in your own words.',
       predict: t => t ? 'Pause and guess: what do you think ' + t + ' ' + isAre(t) + '?' : 'Pause and guess: what do you think comes next?',
       predictLink: (t, topic) => 'Pause and guess: what do you think ' + t + ' ' + (isAre(t) === 'are' ? 'have' : 'has') + ' to do with ' + topic + '?',
-      exampleLead: 'Here is how it plays out: ',
+      exampleLead: "Here's how it plays out: ",
       recapSay: (a, b, c) => 'Quick recap: ' + [a, b, c].filter(Boolean).join(', ') + '.',
       recapFacts: f => 'Quick recap. ' + f.join('. ') + '.',
       question: t => 'So, can you explain what ' + withA(t) + ' ' + isAre(t) + '?',
@@ -623,15 +657,15 @@
       recallQ: t => 'In your own words, explain what ' + withA(t) + ' ' + isAre(t) + '.',
       deeper: t => 'More about ' + t,
       focus: t => 'Explain ' + t + ' in more depth, using the source as context.',
-      hwHook: 'Stuck on this task? Let us crack the method together.', hwBig: 'Let us crack it',
+      hwHook: "Stuck on this task? Let's crack the method together.", hwBig: "Let's crack it",
       hwStakes: 'Once you know the method, you can solve every task like this one.',
-      hwLoop: 'By the end, you will know exactly how to start.',
+      hwLoop: "By the end, you'll know exactly how to start.",
       hwGiven: 'First, write down what the task gives you and what it asks for.',
       hwRule: t => 'This task is about ' + t + '. Remind yourself what ' + t + ' means before you calculate.',
       hwPredict: 'Pause and guess: which rule fits this task?',
       hwExample: 'Write down the rule, put in your values and work one step at a time. Then check that the answer makes sense.',
       hwRecap: ['Given and asked', 'Pick the right rule', 'Check your answer'],
-      hwQuestion: 'Now try your own task the same way. What is your first step?',
+      hwQuestion: "Now try your own task the same way. What's your first step?",
       hwQuizQ: 'What should you do first in a task like this?',
       hwQuizOpts: ['Write down what is given and what is asked', 'Guess the answer straight away', 'Skip to the last step', 'Copy the numbers without reading'],
       hwWhy: 'With the given values and the question in front of you, you can see which rule fits.',
@@ -873,7 +907,7 @@
     }
     const net = spokenNet();                                       // nothing the voice can't read, in any line
     if (net && net.spoken) scenes.forEach(s => { s.narration = net.spoken(s.narration, sv ? 'sv' : 'en'); });
-    if (opts.duo) talkItThrough(scenes, { sv, homework, whole, term: duoTerm, isAre, withA, names: opts.duo });
+    if (opts.duo) talkItThrough(scenes, { sv, homework, whole, term: duoTerm, isAre, withA, names: opts.duo, named });
     return { title: title || cap1(topic), language: sv ? 'sv' : 'en', scenes: whole ? scenes : scenes.slice(0, 14), quiz: quiz.slice(0, 3), deeper, writer: 'built-in' };
   }
 
@@ -931,6 +965,6 @@
     sc.screen.reveal = rv.map(x => Number.isInteger(x) && ow.length ? map[Math.min(Math.max(0, x), ow.length - 1)] : null);
   }
 
-  const api = Object.freeze({ write, detect, sentences, findFormula, toLatex, duoize });
+  const api = Object.freeze({ write, detect, sentences, findFormula, toLatex, duoize, splitLine });
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.DSLWriter = api;
 })(typeof self !== 'undefined' ? self : this);

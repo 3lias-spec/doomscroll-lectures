@@ -132,6 +132,36 @@
   const LETTER_A_NEXT = new Set(['squared', 'cubed', 'plus', 'minus', 'times', 'equals', 'over', 'divided', 'is', 'and', 'or', 'to']);
   const LETTER_A_PREV = new Set(['side', 'sides', 'point', 'angle', 'letter', 'vitamin', 'option', 'plan', 'type', 'part', 'grade', 'plus', 'minus', 'times', 'equals', 'by', 'and', 'call', 'called', 'variable', 'value', 'from', 'of']);
 
+  /* British spellings the American dictionaries don't have ("decolonisation" was read "deco-lo-ni-si-an"). A spelling
+     is tried only when the dictionary doesn't know the word, and kept only when it knows the American one, so these
+     rules can't invent a word. */
+  const UK = [[/isation(s?)$/, 'ization$1'], [/is(e|es|ed|ing|er|ers|able)$/, 'iz$1'], [/ys(e|es|ed|ing|er|ers)$/, 'yz$1'], [/our/g, 'or'],
+    [/([^aeiou])re(s?)$/, '$1er$2'], [/([^aeiou])r(ed|ing)$/, '$1er$2'], [/ence(s?)$/, 'ense$1'], [/ogue(s?)$/, 'og$1'], [/([aeiou])ll(ed|ing|er|ers|ery)$/, '$1l$2'],
+    [/mme(s?)$/, 'm$1'], [/ae/g, 'e'], [/oe/g, 'e'], [/yre(s?)$/, 'ire$1'], [/ould(s|ed|ing|y)?$/, 'old$1'], [/ellery$/, 'elry'],
+    [/ise(s|d)?$/, 'ice$1'], [/([^l])l(s|ment|ments)?$/, '$1ll$2'], [/ilful/, 'illful'], [/^grey/, 'gray'], [/^sceptic/, 'skeptic'], [/^pyjama/, 'pajama'],
+    [/^plough/, 'plow'], [/^storey/, 'story'], [/^cheque/, 'check'], [/^draught/, 'draft']];
+  function americanSpellings(word) {
+    const low = word.toLowerCase(), out = new Set(); let all = low;
+    for (const [re, to] of UK) { re.lastIndex = 0; if (!re.test(low)) continue; re.lastIndex = 0; out.add(low.replace(re, to)); all = all.replace(re, to); }
+    out.add(all); out.delete(low);
+    return [...out];
+  }
+  /* How every voice should read a line, whatever engine speaks it: a range of years or numbers is "to" ("till"), never
+     "minus" ("1968-1973", "1914–18", "the 1960s–1970s", "pages 10-12"; "between 1968 and 1973"), and "Mhm"/"Mm-hm", which voices read as "mum",
+     becomes "uh-huh" ("jaha"). In a sum (with =, +, × …) a dash stays a minus. */
+  const DASH = '\\s*[-‐‑–—]\\s*';
+  const DECADES = new RegExp('\\b(\\d{1,3}0s)' + DASH + '(?=\\d{1,3}0s\\b)', 'g');
+  const BETWEEN = new RegExp('\\b(between|mellan)\\s+(\\d{1,4})' + DASH + '(\\d{1,4})\\b(?![.,]\\d|' + DASH + '\\d)', 'gi');
+  const RANGE = new RegExp('\\b(\\d{1,4})' + DASH + '(\\d{1,4})\\b(?![.,]\\d|' + DASH + '\\d)', 'g');
+  function speech(text, lang) {
+    let t = String(text == null ? '' : text);
+    const sv = lang === 'sv', to = sv ? ' till ' : ' to ';
+    t = t.replace(/\b(m+)[- ]?(h+)(m+)\b/gi, m => { const r = sv ? 'jaha' : 'uh-huh'; return /^[A-Z]/.test(m) ? r[0].toUpperCase() + r.slice(1) : r; });
+    if (/[=+×÷*\/^<>≤≥≈≠√²³]/.test(t)) return t;
+    const up = (a, b) => (a.length === 4 && b.length === 2 ? +(a.slice(0, 2) + b) : +b) > +a;
+    return t.replace(BETWEEN, (m, w, a, b) => up(a, b) ? w + ' ' + a + (sv ? ' och ' : ' and ') + b : m)
+      .replace(DECADES, '$1' + to).replace(RANGE, (m, a, b) => up(a, b) ? a + to + b : m);
+  }
   function create(data) {
     const golds = data.gold, silvers = data.silver, predict = makeOov(data.oov);
     const get = (d, w) => {
@@ -254,6 +284,7 @@
     function lexWord(word, tag, ctx) {
       const stress = isLower(word) ? null : (isUpper(word) ? 2 : 0.5);
       let ps = getWord(word, tag, stress, ctx); if (ps != null) return ps;
+      if (/^[A-Za-z]{4,}$/.test(word)) for (const v of americanSpellings(word)) { ps = getWord(v, tag, stress, ctx); if (ps != null) return ps; }
       if (/\d/.test(word)) { ps = getNumber(word, ctx); if (ps != null) return ps; }
       if (!lexOrd(word)) return null;
       if (!isLower(word) && (isUpper(word) || word.slice(1) === word.slice(1).toLowerCase())) { ps = getWord(word.toLowerCase(), tag, stress, ctx); if (ps != null) return ps; }
@@ -298,6 +329,7 @@
     const WORDS = { '=': ' equals ', '×': ' times ', '·': ' times ', '÷': ' divided by ', '−': ' minus ', '<': ' is less than ', '>': ' is greater than ', '≤': ' is at most ', '≥': ' is at least ', '≈': ' is about ', '≠': ' is not equal to ', '°': ' degrees ', '²': ' squared ', '³': ' cubed ', '√': ' the square root of ', 'π': ' pi ', '→': ' gives ', '±': ' plus or minus ', '∞': ' infinity ', '#': ' number ', '^': ' to the power of ', '~': ' about ', '|': ', ', '*': ' ', '_': ' ', '\\': ' ', '`': ' ' };
     function normalize(text) {
       let t = String(text == null ? '' : text).normalize('NFKC').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[‘’ʼ]/g, "'").replace(/[  -​ ⁠﻿]/g, ' ');
+      t = speech(t, 'en');
       t = t.replace(/\be\.g\.,?/gi, 'for example,').replace(/\bi\.e\.,?/gi, 'that is,').replace(/\betc\.(?=\s+[a-z]|\s*[,;])/gi, 'et cetera').replace(/\betc\./gi, 'et cetera.');
       t = t.replace(/(\d)\s*[x×]\s*(?=\d)/g, '$1 times ').replace(/(\d)\s*\/\s*(?=\d)/g, '$1 over ').replace(/(\d)\s*-\s*(?=\d)/g, '$1 minus ').replace(/(\d)\s*\+\s*(?=\d)/g, '$1 plus ');
       t = t.replace(/\s[-–]\s|—|–/g, ' — ').replace(/\.{3,}/g, '…');
@@ -352,6 +384,6 @@
     return { phonemize, words, normalize, lookup: w => lexWord(w, null, { futureVowel: null, futureTo: false }), oov: w => fallback(w) };
   }
 
-  const api = { create, applyStress };
+  const api = { create, applyStress, speech, americanSpellings };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.DSLG2P = api;
 })(typeof self !== 'undefined' ? self : this);

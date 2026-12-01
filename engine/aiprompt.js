@@ -537,12 +537,15 @@
   const GREEK = { 'π': 'pi', 'θ': 'theta', 'λ': 'lambda', 'α': 'alpha', 'β': 'beta', 'γ': 'gamma', 'Δ': 'delta ', 'δ': 'delta', 'μ': 'mu', 'σ': 'sigma', 'ω': 'omega', 'ε': 'epsilon', 'φ': 'phi', 'ρ': 'rho', 'τ': 'tau' };
   /** turn maths left in a spoken line into words ("y′ = 3x²" -> "y prime equals 3 x squared"). Plain sentences are
       left alone. */
+  /* the reading rules every voice shares (engine/g2p.js speech(): "1968-1973" is "1968 to 1973", "Mhm" is "uh-huh") */
+  const g2pApi = () => (typeof module !== 'undefined' && module.exports ? require('./g2p.js') : root.DSLG2P) || null;
   function spoken(s, lang) {
     let t = String(s || '');
+    const G = g2pApi(); if (G && G.speech) t = G.speech(t, lang);
     const DIFF = lang === 'sv' ? /\bd([xyztvwrθ])\b/g : /\bd([xyztuvwrθ])\b/g;
     t = t.replace(/\b(?:open(?:ing)?|left)\s+(?:parenthesis|parentheses|bracket|brace)\b/gi, '(').replace(/\b(?:close(?:d|ing)?|right)\s+(?:parenthesis|parentheses|bracket|brace)\b/gi, ')')
       .replace(/\b(?:vänster|öppna(?:nde)?)\s+parentes(?:en)?\b/gi, '(').replace(/\b(?:höger|stäng(?:ande|er)?)\s+parentes(?:en)?\b/gi, ')');
-    if (!/[=^²³′″‴√∫×·÷±≤≥≠≈∞°%|πθλαβγΔδμσωεφρτ⁰¹⁴-⁹ⁿ()]|\b\d+[a-zA-Z]\b|\b[a-zA-Z]\([a-zA-Z]\)|\b[a-zA-Z]'(?![a-zA-Z])|\bd[a-zA-Z]\s*\/\s*d[a-zA-Z]\b|[a-zA-Z0-9)]\s*[+*/]\s*[a-zA-Z0-9(]|(?:^|[\s=(])[-−‑]\d/.test(t) && !(new RegExp(DIFF.source)).test(t)) return t;
+    if (!/[=^²³′″‴√∫×·÷±≤≥≠≈∞°%|πθλαβγΔδμσωεφρτ⁰¹⁴-⁹ⁿ()]|\b(?!\d*0s\b)\d+[a-zA-Z]\b|\b[a-zA-Z]\([a-zA-Z]\)|\b[a-zA-Z]'(?![a-zA-Z])|\bd[a-zA-Z]\s*\/\s*d[a-zA-Z]\b|[a-zA-Z0-9)]\s*[+*/]\s*[a-zA-Z0-9(]|(?:^|[\s=(])[-−‑]\d/.test(t) && !(new RegExp(DIFF.source)).test(t)) return t;
     const W = SAYW[lang === 'sv' ? 'sv' : 'en'];
     // LaTeX: from the innermost braces outwards, \frac{a}{b} -> (a)/(b), ^{n} -> ^(n), \sqrt{a} -> √(a)
     t = t.replace(/\$+/g, '').replace(/\\[,;:! ]|\\q?quad/g, ' ').replace(/\\(?:left|right)/g, '').replace(/\\cdot|\\times/g, '×')
@@ -562,7 +565,7 @@
     t = t.replace(/\b([a-zA-Z])\(([a-zA-Z])\)/g, (m, f, x) => f + W.of + x + ' ');     // f(x) -> "f of x"
     t = t.replace(/\bln\s*\|([^|]{1,40})\|/g, (m, e) => W.ln + W.abs + e).replace(/\bln\s*\(([^()]{1,40})\)/g, (m, e) => W.ln + e).replace(/\bln\s+(?=\w)/g, W.ln)
       .replace(/\|([^|]{1,40})\|/g, (m, e) => W.abs + e);
-    t = t.replace(/\)\s*\(/g, ') × (').replace(/(\d)\s*\(/g, '$1 × (').replace(/(\d)([a-zA-Z])\b/g, '$1 $2');   // (x - 4)(3y + 2), 2(x + 1), 12x
+    t = t.replace(/\)\s*\(/g, ') × (').replace(/(\d)\s*\(/g, '$1 × (').replace(/(\d+)([a-zA-Z])\b/g, (m, n, l) => l === 's' && /0$/.test(n) ? m : n + ' ' + l);   // (x - 4)(3y + 2), 2(x + 1), 12x (not "the 1960s")
     t = t.replace(/\b([A-Z])(e\s*\^)/g, '$1 $2');                                                                  // Ce^(kt): C times e to the …
     t = t.replace(/\^\s*(?:\(\s*2\s*\)|2)(?!\d|\.\d)/g, W.sq).replace(/\^\s*(?:\(\s*3\s*\)|3)(?!\d|\.\d)/g, W.cube)
       .replace(/\^\s*\(([^()]{1,24})\)/g, (m, e) => W.pow + e).replace(/\^\s*(-?[\w.]+)/g, (m, e) => W.pow + e);

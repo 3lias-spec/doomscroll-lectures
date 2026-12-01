@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Doomscroll Lectures</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ffd23f'/%3E%3Ccircle cx='32' cy='38' r='18' fill='%232ec4b6'/%3E%3Ccircle cx='25' cy='34' r='4' fill='%23fff'/%3E%3Ccircle cx='39' cy='34' r='4' fill='%23fff'/%3E%3Cpath d='M32 8l18 7-18 7-18-7z' fill='%2316181d'/%3E%3C/svg%3E">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'sha256-DtZBNXvUerhHJnBV8uzwu7lKea9kF5o+dIngWKQfWEw=' 'sha256-Ne0oaz/R5OjTrxH/MdN85Y4ORy0oyLgukAAeiN3Vjqo=' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co https://api.groq.com https://openrouter.ai https://api.elevenlabs.io https://en.wikipedia.org https://sv.wikipedia.org https://de.wikipedia.org https://fr.wikipedia.org https://es.wikipedia.org https://it.wikipedia.org https://nl.wikipedia.org https://da.wikipedia.org https://no.wikipedia.org https://fi.wikipedia.org https://pl.wikipedia.org https://pt.wikipedia.org https://commons.wikimedia.org https://upload.wikimedia.org; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'sha256-DtZBNXvUerhHJnBV8uzwu7lKea9kF5o+dIngWKQfWEw=' 'sha256-TTbs1ZoM2rxMT3Covt24b/ODBn1kt33Tt66g+Ub4Sqs=' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co https://api.groq.com https://openrouter.ai https://api.elevenlabs.io https://en.wikipedia.org https://sv.wikipedia.org https://de.wikipedia.org https://fr.wikipedia.org https://es.wikipedia.org https://it.wikipedia.org https://nl.wikipedia.org https://da.wikipedia.org https://no.wikipedia.org https://fi.wikipedia.org https://pl.wikipedia.org https://pt.wikipedia.org https://commons.wikimedia.org https://upload.wikimedia.org; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="dsl-voice-server" content="">
 <script>
@@ -314,7 +314,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 20px 28px;color:var(--muted);fon
     <div><h3>Video theme</h3><p class="hint">A new theme unlocks every 100 XP.</p><div class="themes" id="themes"></div></div>
     <div class="model col" style="gap:8px">
       <h3>Pictures</h3>
-      <label class="check"><input type="checkbox" id="picsOn" checked> Show real pictures in history videos: paintings, maps, documents, portraits and photos from Wikipedia's picture library (Wikimedia Commons), public domain only</label>
+      <label class="check"><input type="checkbox" id="picsOn" checked> Show real pictures in history videos: paintings, maps, documents, portraits and photos from Wikipedia's picture library (Wikimedia Commons), freely licensed only, with the artist and licence shown under each picture</label>
       <p class="hint">Wars and other violent topics only get paintings, maps, documents and portraits, never photos, and anything gory is left out. To find a picture, the app sends Wikipedia only the names it looks up (like "Storming of the Bastille"), never your text. Pictures need the internet while a video is made; then they are kept with the video in this browser.</p>
     </div>
     <div class="model col" style="gap:8px">
@@ -367,7 +367,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 20px 28px;color:var(--muted);fon
       <label class="check"><input type="checkbox" id="gentle"> Go easy on this computer: use one voice worker, so games and other apps stay smooth. Voices take longer.</label>
       <label class="check"><input type="checkbox" id="gpuUse" checked> Use the graphics card for cloned voices when it is faster (never while the page is hidden or "Go easy" is on).</label>
     </div>
-    <p class="hint" id="aboutLine">Doomscroll Lectures. Everything runs in your browser. Nothing you paste, upload or record is sent anywhere, unless you connect Groq or sign in to OpenRouter in Settings to write your scripts (then the text you paste goes there) or ElevenLabs for voices (then the words of the lectures you voice go to ElevenLabs). For the pictures in history videos, only the names looked up go to Wikipedia. Pictures from Wikimedia Commons (public domain). Voices by Kokoro (Apache-2.0); cloned voices use Chatterbox Turbo (Resemble AI, MIT); both run on ONNX Runtime (Microsoft, MIT). <a href="#" id="licLink">Licences</a></p>
+    <p class="hint" id="aboutLine">Doomscroll Lectures. Everything runs in your browser. Nothing you paste, upload or record is sent anywhere, unless you connect Groq or sign in to OpenRouter in Settings to write your scripts (then the text you paste goes there) or ElevenLabs for voices (then the words of the lectures you voice go to ElevenLabs). For the pictures in history videos, only the names looked up go to Wikipedia. Pictures from Wikimedia Commons (free licences; artist and licence credited on each picture). Voices by Kokoro (Apache-2.0); cloned voices use Chatterbox Turbo (Resemble AI, MIT); both run on ONNX Runtime (Microsoft, MIT). <a href="#" id="licLink">Licences</a></p>
     <div class="row"><button class="btn small" id="wipeBtn" type="button">Delete all my data</button><span class="grow"></span><button class="btn ink" id="closeSettings" type="button">Close</button></div>
   </div>
 </dialog>
@@ -1333,8 +1333,15 @@ const picOf = sc => { const p = sc && sc.pic; return S.pics !== false && p && ty
 /* the credit for a video's pictures, on its end card and in the file */
 function picCredit() {
   const ps = ((P.lec && P.lec.scenes) || []).map(s => picOf(s.screen)).filter(Boolean); if (!ps.length) return '';
-  const lic = [...new Set(ps.map(p => p.lic === 'CC0' ? 'CC0' : 'public domain'))].join(', ');
-  return 'Pictures: Wikimedia Commons (' + lic + ')';
+  const lics = [...new Set(ps.map(p => p.lic === 'Public domain' ? 'public domain' : p.lic))];
+  return 'Pictures: Wikimedia Commons (' + (lics.length <= 3 ? lics.join(', ') : 'free licences, each credited on screen') + ')';
+}
+/* for the video file: each Creative Commons picture with its artist, licence and where to find both, as the licences ask */
+const ccUrl = lic => { const m = /^CC (BY(?:-SA)?) (\d\.\d)$/.exec(lic || ''); return m ? 'https://creativecommons.org/licenses/' + m[1].toLowerCase() + '/' + m[2] + '/' : ''; };
+function picFileCredits() {
+  const ps = ((P.lec && P.lec.scenes) || []).map(s => picOf(s.screen)).filter(p => p && ccUrl(p.lic));
+  return [...new Map(ps.map(p => [p.file, p])).values()].map(p => '"' + p.file + '" by ' + p.by + (p.when ? ' (' + p.when + ')' : '') + ', ' + p.lic + ' ' + ccUrl(p.lic)
+    + ', https://commons.wikimedia.org/wiki/File:' + encodeURIComponent(p.file.replace(/ /g, '_')).replace(/%2C/g, ',')).join('; ');
 }
 /* A scene's real picture fills the bubble: a slow documentary zoom and pan, the scene's heading as its caption and the
    picture's credit under it. A map, a document or a picture of a very different shape is shown whole, on a blurred copy
@@ -1828,23 +1835,37 @@ function cleanScreen(sc) {
   return out;
 }
 /* a scene's real picture (engine/pictures.js): before the look-up, the title of the Wikipedia article to look up; after
-   it, what was found: the file (kept in this browser), its article, artist, year, licence (public domain or CC0 only),
-   kind and size */
+   it, what was found: the file (kept in this browser), its article, artist, year, licence (public domain, CC0, CC BY or
+   CC BY-SA; a Creative Commons picture only with its artist, who is credited under it), kind and size */
 const PIC_KINDS = ['map', 'document', 'portrait', 'painting', 'photo', 'picture'];
 function cleanPic(v) {
   if (typeof v === 'string') { const q = self.DSLAiPrompt && self.DSLAiPrompt.pictureQuery ? self.DSLAiPrompt.pictureQuery(v) : cleanStr(v, 100); return q || undefined; }
   if (!v || typeof v !== 'object' || typeof v.file !== 'string') return undefined;
-  const file = cleanStr(v.file, 240), lic = v.lic === 'CC0' || v.lic === 'Public domain' ? v.lic : '';
-  if (!lic || !/^[^\/\\#<>[\]|{}?]+\.(?:jpe?g|png|gif|svg|tiff?|webp|pdf|djvu)$/i.test(file)) return undefined;
+  const X = self.DSLPictures, file = cleanStr(v.file, 240), by = cleanStr(v.by, 60);
+  const lic = X && X.licOk ? (X.licOk(v.lic) ? v.lic : '') : v.lic === 'CC0' || v.lic === 'Public domain' ? v.lic : '';
+  if (!lic || (/^CC BY/.test(lic) && !by) || !/^[^\/\\#<>[\]|{}?]+\.(?:jpe?g|png|gif|svg|tiff?|webp|pdf|djvu)$/i.test(file)) return undefined;
   const n = x => Number.isInteger(x) && x > 0 && x <= 20000 ? x : 0;
-  return { q: cleanStr(v.q, 100), file, page: cleanStr(v.page, 120), by: cleanStr(v.by, 60), lic, when: cleanStr(v.when, 12), kind: PIC_KINDS.includes(v.kind) ? v.kind : 'picture', w: n(v.w), h: n(v.h) };
+  return { q: cleanStr(v.q, 100), file, page: cleanStr(v.page, 120), by, lic, when: cleanStr(v.when, 12), kind: PIC_KINDS.includes(v.kind) ? v.kind : 'picture', w: n(v.w), h: n(v.h) };
 }
 /* a conversation scene's lines, in order: who says it (the teacher "t" or the student "s") and what they say; the
    scene's narration is all of them together, so the board's marked words and the captions count over the whole scene */
 function cleanLines(ls) {
   if (!Array.isArray(ls)) return null;
-  const out = ls.slice(0, 14).map(l => ({ who: l && l.who === 's' ? 's' : 't', text: cleanStr(l && l.text, 220) })).filter(l => l.text);
-  return out.length ? out : null;
+  // a line too long for the caption bubble becomes several lines, split where a speaker would pause (engine/writer.js);
+  // nothing is cut off ("This led to military, economic" was a line cut at 220 characters)
+  const split = self.DSLWriter && self.DSLWriter.splitLine ? self.DSLWriter.splitLine : t => [t];
+  const out = [];
+  for (const l of ls.slice(0, 60)) {
+    const who = l && l.who === 's' ? 's' : 't', text = cleanStr(l && l.text, 2000);
+    if (text) for (const t of split(text, 220)) out.push({ who, text: t });
+  }
+  return out.length ? out.slice(0, 80) : null;
+}
+/* text kept whole up to a generous size; past it, cut after the last full sentence, never in the middle of one */
+function cleanProse(v, max) {
+  const t = cleanStr(v, max + 1); if (t.length <= max) return t;
+  const c = t.slice(0, max), k = Math.max(c.lastIndexOf('. '), c.lastIndexOf('! '), c.lastIndexOf('? '), c.lastIndexOf('… '));
+  return k > max * 0.3 ? c.slice(0, k + 1) : c.replace(/[\s,;:]+\S*$/, '') + '…';
 }
 function validate(o) {
   if (!o || typeof o !== 'object') throw new Error('The script came back in the wrong format. Try again.');
@@ -1854,7 +1875,7 @@ function validate(o) {
     const out = {
       type: SCENE_TYPES.includes(s && s.type) ? s.type : 'concept',
       pose: SCENE_POSES.includes(s && s.pose) ? s.pose : 'idle',
-      narration: lines ? lines.map(l => l.text).join(' ') : cleanStr(s && s.narration, 600),
+      narration: lines ? lines.map(l => l.text).join(' ') : cleanProse(s && s.narration, 2400),
       screen: cleanScreen(s && s.screen)
     };
     if (lines) out.lines = lines;
@@ -2332,7 +2353,8 @@ function metaText(cr) {
   const voice = cr.kind === 'clone' ? 'AI voice clone' : cr.kind === 'builtin' ? 'AI voice (Kokoro)' : cr.kind === 'online' ? 'AI voices by ElevenLabs' : cr.kind === 'cloud' ? 'AI voices by Speechify' : cr.kind === 'recording' ? 'recorded by the creator' : 'none';
   const art = artCredit();
   const pc = picCredit();
-  return 'Made with Doomscroll Lectures. AI-generated script. Voice: ' + voice + '.' + (art ? ' ' + art + '.' : '') + (pc ? ' ' + pc + '.' : '');
+  const pf = picFileCredits();
+  return 'Made with Doomscroll Lectures. AI-generated script. Voice: ' + voice + '.' + (art ? ' ' + art + '.' : '') + (pc ? ' ' + pc + '.' : '') + (pf ? ' Picture credits: ' + pf + '.' : '');
 }
 function setControlsBusy(on) {
   ['#playBtn', '#prevBtn', '#nextBtn', '#exportBtn', '#genBtn', '#studioBtn', '#voiceSel', '#voCloneGo', '#voSync', '#voRemove'].forEach(id => { const e = $(id); if (e) e.disabled = on; });

@@ -26,9 +26,11 @@ Real pictures in history videos
 - In a history video (and one about real places or art), a few scenes show the real picture of what they are about: a
   painting of the storming of the Bastille, a map of a battle, a treaty, a portrait of Napoleon. The picture fills the
   bubble with a slow documentary zoom, with the scene's heading as its caption and its credit under it.
-- The pictures come from Wikimedia Commons, Wikipedia's picture library, and only public-domain (or CC0) pictures are
-  used, so videos can be shared freely. The AI writers name the Wikipedia article for a scene; with the built-in writer,
-  the app picks a few scenes from the text's headings and names.
+- The pictures come from Wikimedia Commons, Wikipedia's picture library, and only freely licensed ones are used: public
+  domain, CC0, CC BY or CC BY-SA (never non-commercial or no-derivatives). A Creative Commons picture is used only when
+  its artist is named; the artist and the licence are shown under it while it is on screen and written into the video
+  file, so videos can be shared with the credit the licences ask for. The AI writers name the Wikipedia article for a
+  scene; with the built-in writer, the app picks a few scenes from the text's headings and names.
 - Wars and other violent topics only get paintings, maps, documents and portraits, never photos. Anything a picture's
   own description marks as gory, nude or a hate symbol is left out everywhere, and so are pictures of living people. A
   scene with no suitable picture keeps its usual board.
