@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Doomscroll Lectures</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ffd23f'/%3E%3Ccircle cx='32' cy='38' r='18' fill='%232ec4b6'/%3E%3Ccircle cx='25' cy='34' r='4' fill='%23fff'/%3E%3Ccircle cx='39' cy='34' r='4' fill='%23fff'/%3E%3Cpath d='M32 8l18 7-18 7-18-7z' fill='%2316181d'/%3E%3C/svg%3E">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'sha256-DtZBNXvUerhHJnBV8uzwu7lKea9kF5o+dIngWKQfWEw=' 'sha256-09IBIyEyo+c3tU33vWxew5IDFMdVAGp7AGdDnkuXfuM=' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co https://api.groq.com https://openrouter.ai https://api.elevenlabs.io https://en.wikipedia.org https://sv.wikipedia.org https://de.wikipedia.org https://fr.wikipedia.org https://es.wikipedia.org https://it.wikipedia.org https://nl.wikipedia.org https://da.wikipedia.org https://no.wikipedia.org https://fi.wikipedia.org https://pl.wikipedia.org https://pt.wikipedia.org https://commons.wikimedia.org https://upload.wikimedia.org; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'sha256-DtZBNXvUerhHJnBV8uzwu7lKea9kF5o+dIngWKQfWEw=' 'sha256-1bjAdixxAQ8AYjKO6CldHoVkwZkNq6w/C50J41J8I3Q=' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co https://api.groq.com https://openrouter.ai https://api.elevenlabs.io https://en.wikipedia.org https://sv.wikipedia.org https://de.wikipedia.org https://fr.wikipedia.org https://es.wikipedia.org https://it.wikipedia.org https://nl.wikipedia.org https://da.wikipedia.org https://no.wikipedia.org https://fi.wikipedia.org https://pl.wikipedia.org https://pt.wikipedia.org https://commons.wikimedia.org https://upload.wikimedia.org; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="dsl-voice-server" content="">
 <script>
@@ -2590,7 +2590,7 @@ async function exportVideo() {
 }
 
 /* ============ Voices: AI narrator, cloned voices, recordings, device voices ============ */
-const BUILTIN_VOICE = { id: 'v-narrator', name: 'Narrator', kind: 'builtin', preset: 'pn_hadley', rate: 1, pitch: 1, semis: 0, fx: 'none', browserURI: '', terms: false, cloned: false };
+const BUILTIN_VOICE = { id: 'v-narrator', name: 'Narrator', kind: 'builtin', preset: 'pn_zoey', rate: 1, pitch: 1, semis: 0, fx: 'none', browserURI: '', terms: false, cloned: false };
 const DEVICE_VOICE = { id: 'v-device', name: 'Device voice', kind: 'browser', rate: 1.05, pitch: 1, semis: 0, fx: 'none', browserURI: '', terms: false, cloned: false };
 /* Real voices, built in: Speechify through the app's own voice server (engine/realvoices.js), so nobody needs a key.
    The server's address is written into the page when the app is built; without one, these voices aren't offered. The
@@ -2609,11 +2609,19 @@ if (rvOn && !S.cloudAdded) {
   save();
 }
 /* v8.3: new built-in voices. Anyone still on the old defaults (Heart reading, Bella as the student) moves to the new ones
-   (Hadley and Harper), once; a classic voice someone picked stays theirs. */
+   (Zoey and Harper since v8.4), once; a classic voice someone picked stays theirs. */
 if (!S.v83voices) {
   S.v83voices = 1;
-  S.voices.forEach(v => { if (v.kind === 'builtin' && (!v.preset || v.preset === 'af_heart')) v.preset = 'pn_hadley'; });
+  S.voices.forEach(v => { if (v.kind === 'builtin' && (!v.preset || v.preset === 'af_heart')) v.preset = 'pn_zoey'; });
   if (!S.studentVoice || S.studentVoice === 'af_bella') S.studentVoice = 'pn_harper';
+  save();
+}
+/* v8.4: Zoey reads Yuki's lines. A Narrator still on v8.3's default (Hadley) moves to Zoey, once, keeping its speed;
+   Harper stays Momo's voice, and a voice profile someone made themselves stays as it is. */
+if (!S.v84voices) {
+  S.v84voices = 1;
+  const n = S.voices.find(v => v.id === BUILTIN_VOICE.id);
+  if (n && n.kind === 'builtin' && n.preset === 'pn_hadley') n.preset = 'pn_zoey';
   save();
 }
 if (!S.voices.some(v => v.id === S.activeVoice)) S.activeVoice = S.voices[0].id;
@@ -2632,7 +2640,7 @@ const isOnline = v => !!v && v.kind === 'online';
 const EL = () => window.DSLEleven || null;
 const elReady = () => !!(EL() && EL().hasKey());
 let VOICE_LIST = [];
-const voiceSig = v => (v.kind === 'cloud' ? 'rv:' + (v.rvT || 'auto') + ':' + (v.rvS || 'auto') : v.kind === 'online' ? 'el:' + (v.elModel || 'eleven_v4') + ':' + (v.elT || '') + ':' + (v.elS || '') : v.kind === 'builtin' ? (v.preset || 'pn_hadley') : 'c' + (v.clonedAt || 0) + (v.cloneBase ? '-' + v.cloneBase : '')) + ':' + (+v.rate || 1);
+const voiceSig = v => (v.kind === 'cloud' ? 'rv:' + (v.rvT || 'auto') + ':' + (v.rvS || 'auto') : v.kind === 'online' ? 'el:' + (v.elModel || 'eleven_v4') + ':' + (v.elT || '') + ':' + (v.elS || '') : v.kind === 'builtin' ? (v.preset || 'pn_zoey') : 'c' + (v.clonedAt || 0) + (v.cloneBase ? '-' + v.cloneBase : '')) + ':' + (+v.rate || 1);
 const PREVIEW_LINE = 'Hi! I am your study buddy. Give me sixty seconds and this will finally make sense.';
 const voiceUsable = v => v.kind === 'clone' ? !!(v.cloned && v.terms) : v.kind === 'online' ? elReady() && !!v.elT && !!v.elS : v.kind === 'cloud' ? rvOn : true;
 const onlineMissing = v => !elReady() ? 'ElevenLabs voices need your ElevenLabs key: add it in Settings → Your own ElevenLabs account.' : !v.elT || !v.elS ? 'Pick a voice for each character in the Voice studio.' : '';
@@ -2853,7 +2861,7 @@ async function refreshEngineState() {
 async function aiVoiceData(v) {
   if (v.kind === 'cloud') { await cloudPicks(v); return { cloud: true, t: v.rvT, s: v.rvS }; }
   if (v.kind === 'online') return { online: true, t: v.elT, s: v.elS, model: v.elModel || 'eleven_v4', speed: +v.rate || 1 };
-  if (v.kind === 'builtin') return { preset: v.preset || 'pn_hadley', speed: +v.rate || 1 };
+  if (v.kind === 'builtin') return { preset: v.preset || 'pn_zoey', speed: +v.rate || 1 };
   const d = await idb.get(cloneKey(v));
   if (!d || !d.voice || !d.voice.clone) throw new Error('This cloned voice isn\'t stored in this browser anymore. Create it again in the Voice studio.');
   return { clone: d.voice.clone, base: d.voice.base, speed: +v.rate || 1, key: v.id + ':' + (v.clonedAt || 0) };
@@ -3269,7 +3277,7 @@ function renderStudio() {
   $('#vsKindCloud').hidden = !rvOn; $('#vsCloud').hidden = v.kind !== 'cloud'; if (v.kind === 'cloud') fillCloudVoices(v);
   const ps = $('#vsPreset');
   if (ps && !ps.options.length) { let grp = null, og = null; VOICE_LIST.forEach(x => { if (x.group !== grp) { grp = x.group; og = document.createElement('optgroup'); og.label = grp; ps.append(og); } const o = el('option', null, x.name); o.value = x.id; og.append(o); }); }
-  if (ps) ps.value = v.preset || 'pn_hadley';
+  if (ps) ps.value = v.preset || 'pn_zoey';
   if (v.kind === 'clone') renderCloneFilesBox();
   fillBrowserVoices(v.browserURI);
   $('#vsPitch').value = v.pitch || 1; $('#vsPitchTxt').textContent = (+v.pitch || 1).toFixed(2) + '×';

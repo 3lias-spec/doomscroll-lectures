@@ -46,7 +46,7 @@ Two characters, like the anime explainer shorts
   switch to one character, rename both, upload your own pictures for each and pick the student's voice.
 
 The built-in voices
-- Yuki and Momo speak with Phonon (by Gradium), a voice model that runs in your browser, on your own computer: Hadley
+- Yuki and Momo speak with Phonon (by Gradium), a voice model that runs in your browser, on your own computer: Zoey
   reads Yuki's lines and Harper Momo's. Twelve more voices are in the Voice studio (American and British), and the
   older "classic" voices (Kokoro) are still there under Classic voices; cloned voices start from those.
 - The voice files load once (about 90 MB) and are kept in your browser. A classic voice loads its own files (about

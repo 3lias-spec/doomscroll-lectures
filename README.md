@@ -43,7 +43,7 @@ In a history video (or one about real places or art), a few scenes show the real
 - **Turning them off:** Settings → Pictures.
 
 ## The built-in voices
-Yuki and Momo speak with **Phonon** (by Gradium), a voice model that runs in your browser, on your own computer, for free: Hadley reads Yuki's lines and Harper Momo's. Twelve more voices are in the Voice studio (American and British), and the older *classic* voices (Kokoro) are still there under *Classic voices*; cloned voices start from those.
+Yuki and Momo speak with **Phonon** (by Gradium), a voice model that runs in your browser, on your own computer, for free: Zoey reads Yuki's lines and Harper Momo's. Twelve more voices are in the Voice studio (American and British), and the older *classic* voices (Kokoro) are still there under *Classic voices*; cloned voices start from those.
 - **Loading:** the voice files load once (about 90 MB) and are kept in your browser. A classic voice loads its own files (about 125 MB) the first time you pick one.
 - **Reading:** both read British spellings, year ranges ("1968–1973" is "1968 to 1973"), letters in maths and "Mhm" correctly.
 - **Privacy:** nothing you write is sent anywhere to be voiced.

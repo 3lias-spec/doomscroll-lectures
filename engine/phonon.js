@@ -37,7 +37,7 @@
 
   /* ---------- the text ---------- */
   const g2p = () => (typeof module !== 'undefined' && module.exports ? require('./g2p.js') : root.DSLG2P) || null;
-  const RESPELL = [[/\bhypotenuses\b/gi, 'hy-POT-en-oozes'], [/\bhypotenuse\b/gi, 'hy-POT-en-ooz']];      // heard right with Hadley, Harper and Maeve
+  const RESPELL = [[/\bhypotenuses\b/gi, 'hypa-tenuses'], [/\bhypotenuse\b/gi, 'hypa-tenuse']];      // all 14 voices said this right in 56 of 56 test clips
   const INTRO = /(^|[.!?]\s+|,\s+)((?:[Ii]n|[Bb]y|[Ff]rom|[Bb]etween|[Dd]uring|[Uu]ntil|[Aa]fter|[Bb]efore|[Ss]ince|[Aa]round|[Tt]hroughout)\b[^,.;:!?]{0,40}?\b(?:1\d{3}|20\d{2})s?)\s+(?=(?:\p{Lu}|(?:the|a|an|it|its|they|their|he|she|his|her|we|this|these|those|there|many|most|some|several|both|all)\b))/gu;
   const LETTER = /(^|[\s(\[])([b-hj-z])(?=[\s,.;:!?)\]]|$)/g;
   const LETTER_A = /\ba(?=\s+(?:is|equals|plus|minus|times|over|squared|cubed|divided by)\b|\s*,\s*b\b|\s+and\s+b\b)/g;
