@@ -46,11 +46,12 @@ Two characters, like the anime explainer shorts
   switch to one character, rename both, upload your own pictures for each and pick the student's voice.
 
 The built-in voices
-- Yuki and Momo speak with Phonon (by Gradium), a voice model that runs in your browser, on your own computer: Zoey
-  reads Yuki's lines and Harper Momo's. Twelve more voices are in the Voice studio (American and British), and the
-  older "classic" voices (Kokoro) are still there under Classic voices; cloned voices start from those.
-- The voice files load once (about 90 MB) and are kept in your browser. A classic voice loads its own files (about
-  125 MB) the first time you pick one. Nothing you write is sent anywhere to be voiced.
+- Yuki and Momo speak with two Japanese voices speaking English, from the Kokoro voice model (82M), which runs in your
+  browser, on your own computer: Nezumi reads Yuki's lines and Alpha Momo's. Fourteen more voices by Phonon (Gradium),
+  American and British, are in the Voice studio under Voices, and the other Kokoro voices under Classic voices; cloned
+  voices start from those.
+- The voice files Yuki and Momo use load once (about 125 MB) and are kept in your browser. Picking one of the Phonon
+  voices loads its own files (about 90 MB) the first time. Nothing you write is sent anywhere to be voiced.
 
 Real voices (built in): not set up in this copy
 - Real voices need the app's voice server (the voice-server folder of the repository, a small Cloudflare Worker that

@@ -15,6 +15,11 @@ VOICES
   LICENSE-MIT and LICENSE-APACHE are there too).
 - Kokoro-82M v1.0 (the classic voices, and the voice cloned voices start from). Copyright hexgrad. Apache License 2.0.
   Model file: onnx-community/Kokoro-82M-v1.0-ONNX, onnx/model_quantized.onnx, unmodified (split into parts for hosting).
+  Yuki's and Momo's voices are two of its Japanese voices speaking English: Nezumi (jf_nezumi) and Alpha (jf_alpha), from
+  voices/jf_nezumi.bin and voices/jf_alpha.bin at commit 1939ad2a8e416c0acfeecc08a694d14ef25f2231 of the same repository,
+  stored at half precision in models/kokoro/voices.json like the other classic voices. Kokoro's VOICES.md lists Nezumi's
+  training recording as a reading of "Nezumi no Yomeiri" (text by Kusuyama Masao, public domain) by an announcer of
+  TV Nishinippon (TNC), licensed CC BY 3.0, from the Koniwa collection (https://github.com/koniwa/koniwa).
 - misaki (pronunciation dictionaries us_gold.json and us_silver.json, and the rules ported in engine/g2p.js). Copyright hexgrad. Apache License 2.0.
 - g2p_en (spelling-to-sound network for unknown words). Copyright Kyubyong Park and Jongseok Kim. Apache License 2.0.
 - Chatterbox Turbo (encoder and decoder used for cloned voices; you download its two weight files yourself from Resemble AI's page).

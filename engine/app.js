@@ -320,7 +320,7 @@
       st.manifest = await getJSON('models/manifest.json');
       st.kokoro = await store.get('kokoro:' + st.manifest.kokoro.sha256);
       st.phonon = !!st.manifest.phonon && (await Promise.all(pnNeeded().map(pnHave))).every(Boolean);
-      if (st.phonon) voicesReady('storage');
+      if (st.phonon || st.kokoro) voicesReady('storage');      // either set, already kept in this browser
       const files = {}; let all = true;
       for (const name of Object.keys(st.manifest.clone.files)) { const b = await store.get('clone:' + name); if (b && b.size === st.manifest.clone.files[name].bytes) files[name] = b; else all = false; }
       st.cloneFiles = all ? files : null;
@@ -1039,7 +1039,9 @@
 
   /* ---------- a silent check of this device (Settings): nothing is played, saved or sent ---------- */
   const CHECK_TEXT = 'The quick brown fox jumps over the lazy dog, then stops by the river to rest for a while.';
-  async function check() {
+  async function check(opts) {
+    // prefer: the engine the chosen voices use ('classic' for Yuki's and Momo's Nezumi and Alpha, 'phonon' for the main voices)
+    const prefer = opts && opts.prefer === 'classic' ? 'classic' : 'phonon';
     const out = { device: { cores, memory: navigator.deviceMemory || null, speechWorkers: gentle ? 1 : MAX_TTS, copyWorkers: gentle ? 1 : MAX_VC, gentle }, storage: false, claude: false, saving: false, voices: { ready: false, from: null, seconds: null }, speech: null, gpu: { ok: false, name: '' } };
     out.storage = await store.probe();
     out.claude = true; out.saving = true; out.ai = await aiState('en');
@@ -1048,13 +1050,13 @@
     out.gpuUse = gpuStatus();
     try {
       await boot();
-      out.voices = { ready: st.phonon, classic: !!st.kokoro, from: voiceLoad.from, seconds: voiceLoad.seconds };
-      if (st.phonon) {
+      out.voices = { ready: prefer === 'classic' ? !!st.kokoro : st.phonon, engine: prefer, main: st.phonon, classic: !!st.kokoro, from: voiceLoad.from, seconds: voiceLoad.seconds };
+      if (st.phonon && (prefer === 'phonon' || !st.kokoro)) {
         await ensurePhonon();
         const X = window.DSLPhonon, who = st.manifest.phonon.teacher;
         const time = async text => { let ms = 0; const pcm = await pnPool.submit(async w => { const t = performance.now(); const r = await w.gen(X.prep(text), who); ms = performance.now() - t; return r; }, true, 'check'); return { audio: pcm.length / SR, compute: ms / 1000 }; };
         await time('Ready.');
-        out.speech = Object.assign(await time(CHECK_TEXT), { start: 'phonon', workers: MAX_PN });
+        out.speech = Object.assign(await time(CHECK_TEXT), { start: 'phonon', engine: 'phonon', workers: MAX_PN });
       } else if (st.kokoro) {
         await ensureSpeak();
         // one worker, timed inside the worker call so waiting in the queue doesn't count; a short first pass warms the engine up
@@ -1064,7 +1066,7 @@
           return { audio: r.pcm.length / SR, compute: ms / 1000 };
         };
         await time('Ready.');
-        out.speech = Object.assign(await time(CHECK_TEXT), { start: workerMode });
+        out.speech = Object.assign(await time(CHECK_TEXT), { start: workerMode, engine: 'classic' });
       }
     } catch (e) { out.speech = { error: String((e && e.message) || e) }; }
     return out;
