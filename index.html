@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Doomscroll Lectures</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ffd23f'/%3E%3Ccircle cx='32' cy='38' r='18' fill='%232ec4b6'/%3E%3Ccircle cx='25' cy='34' r='4' fill='%23fff'/%3E%3Ccircle cx='39' cy='34' r='4' fill='%23fff'/%3E%3Cpath d='M32 8l18 7-18 7-18-7z' fill='%2316181d'/%3E%3C/svg%3E">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'sha256-DtZBNXvUerhHJnBV8uzwu7lKea9kF5o+dIngWKQfWEw=' 'sha256-qbvHtw2VxCOVE92Un22Ru8tAJdHXY5rRAi30LxZiadA=' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co https://api.groq.com https://openrouter.ai https://api.elevenlabs.io https://en.wikipedia.org https://sv.wikipedia.org https://de.wikipedia.org https://fr.wikipedia.org https://es.wikipedia.org https://it.wikipedia.org https://nl.wikipedia.org https://da.wikipedia.org https://no.wikipedia.org https://fi.wikipedia.org https://pl.wikipedia.org https://pt.wikipedia.org https://commons.wikimedia.org https://upload.wikimedia.org; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'sha256-DtZBNXvUerhHJnBV8uzwu7lKea9kF5o+dIngWKQfWEw=' 'sha256-rVtcie4e7n1Me1ysKgjDgzOyR/D1OVtv2RCFqDzlvek=' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co https://api.groq.com https://openrouter.ai https://api.elevenlabs.io https://en.wikipedia.org https://sv.wikipedia.org https://de.wikipedia.org https://fr.wikipedia.org https://es.wikipedia.org https://it.wikipedia.org https://nl.wikipedia.org https://da.wikipedia.org https://no.wikipedia.org https://fi.wikipedia.org https://pl.wikipedia.org https://pt.wikipedia.org https://commons.wikimedia.org https://upload.wikimedia.org; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="dsl-voice-server" content="">
 <script>
@@ -15,6 +15,7 @@
 <script src="vendor/mp4-muxer.js"></script>
 <script src="engine/character-art.js"></script>
 <script src="engine/character-art-2.js"></script>
+<script src="engine/rig.js"></script>
 <script src="engine/g2p.js"></script>
 <script src="engine/plot.js"></script>
 <script src="engine/pictures.js"></script>
@@ -217,7 +218,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 20px 28px;color:var(--muted);fon
         <button class="btn small" id="resetChar" type="button">Use the built-in pictures</button>
       </div>
       <p class="hint" id="artHint"></p>
-      <label class="check"><input type="checkbox" id="mouthAnim"> Switch to the mouth-open picture while talking</label>
+      <label class="check"><input type="checkbox" id="mouthAnim"> Move the mouth while talking</label>
       <div class="row">
         <label class="check"><input type="checkbox" id="autoCut" checked> Remove picture backgrounds automatically</label>
         <button class="btn small" id="recut" type="button" hidden>Remove backgrounds from my pictures</button>
@@ -517,7 +518,8 @@ const charImgs = {};
    its picture is decoded, a few milliseconds after the page opens. They are drawn from the chest up and stand at the
    bottom edge of the video (_bust); the pointer arrow starts just outside the teacher's hair (_tip), so it never
    crosses her; every pose shares one size and one reference box (_m), so nobody jumps or changes size between
-   expressions; the face box (_head) makes both faces the same size. */
+   expressions; the face box (_head) makes both faces the same size. Since v8.6 they are animated from the same art in
+   parts (engine/rig.js, set up below): these pose pictures stay for the option slots, as a fallback and for tests. */
 const CHAR_ART = window.DSL_CHAR_ART || null;
 const CHAR_ART2 = window.DSL_CHAR_ART2 || null;      // the student, who asks what the viewer would ask (engine/character-art-2.js)
 /* The two characters' names: the viewer's own (Settings), else the built-in pictures' names. The writers put them in
@@ -563,6 +565,16 @@ function mascotThumb(m) {
 }
 const mascot = {}; POSES.forEach(p => mascot[p] = drawMascot(p));
 const mascot2 = {}; POSES.forEach(p => mascot2[p] = drawMascot(p, CHAR_ART2));
+/* v8.6: the built-in characters, animated (engine/rig.js): the same pictures in parts, put together again for every
+   frame, so they blink, talk with six of the artist's mouths, breathe, sway and swing their hair. Each one draws into
+   her own canvas, placed exactly like her still pictures; until her parts are decoded (a moment after the page opens),
+   or when the viewer uploaded pictures of their own, the still pictures are used as before. */
+const RIG = window.DSL_RIG && CHAR_ART ? window.DSL_RIG.create(CHAR_ART) : null;
+const RIG2 = window.DSL_RIG && CHAR_ART2 ? window.DSL_RIG.create(CHAR_ART2) : null;
+function rigOf(who) {
+  const r = who === 's' ? RIG2 : RIG, own = who === 's' ? userImgs2 : userImgs;
+  return r && r.ready && !own.idle ? r : null;
+}
 /* the student's own pictures, when the viewer uploaded some (kept apart from the teacher's) */
 let userImgs2 = load('dsl.chars2', {});
 const charImgs2 = {};
@@ -1494,8 +1506,10 @@ function drawCaption(now, s, p) {
 const PS = { expr: 'idle', exprAt: -1e9, mouth: false, mouthAt: -1e9, hold: 180, pointAt: -1e9, line: -1, scene: -1, lineAt: -1e9 };
 const PS2 = { expr: 'idle', exprAt: -1e9, mouth: false, mouthAt: -1e9, hold: 180, line: -1, scene: -1, lineAt: -1e9 };
 function resetPoseTimers() {
-  [PS, PS2].forEach(st => { st.exprAt = -1e9; st.mouthAt = -1e9; st.mouth = false; st.line = -1; st.scene = -1; st.lineAt = -1e9; });
-  PS.pointAt = -1e9;
+  // from the resting face and with no pointer, so an export never depends on what was shown before it (a leftover
+  // expression decided whether the first frames "pop"; a leftover pointer aimed at a line from an earlier scene)
+  [PS, PS2].forEach(st => { st.expr = 'idle'; st.exprAt = -1e9; st.mouthAt = -1e9; st.mouth = false; st.line = -1; st.scene = -1; st.lineAt = -1e9; });
+  PS.pointAt = -1e9; P.pointUntil = 0; P.pointTarget = null;
 }
 function wantExpression(now, s, speaking) {
   if (P.react && now < P.react.until) return P.react.pose;
@@ -1569,6 +1583,24 @@ function turnNow(s, p) {
   return { who: L[j] ? L[j].who : 't', j, on: true };
 }
 const duoScene = s => !!(s && Array.isArray(s.lines) && s.lines.length && isDuo(P.lec) && hasPose2('idle'));
+/* the word being said now and how far into it, for the mouth's shape: with the voice's word timings, a word lasts at
+   most as long as its syllables take to say (the pause after it is not part of it); without them, its share of the scene */
+function lipNow(s, p) {
+  const { plan, wi } = spokenIndex(s, p), w = plan.ws[wi]; if (w == null) return null;
+  const at = plan.timed ? P.sceneT + 0.03 : clamp(p * 1.02, 0, 0.999);
+  const s0 = plan.starts[wi], s1 = wi + 1 < plan.starts.length ? plan.starts[wi + 1] : plan.end;
+  let span = s1 - s0;
+  if (plan.timed) span = Math.min(span, 0.06 + 0.22 * Math.max(1, window.DSL_RIG.syllables(w).length));
+  return { word: w, frac: span > 0 ? clamp((at - s0) / span, 0, 0.999) : 0 };
+}
+/* one frame of an animated character: her mood (the expression her timers chose), whether she is the one talking,
+   and the voice's loudness (or none: the browser's own voice is not measured, so syllables open and close on their
+   own). The one listening is not greyed out, as in the founder's pick: dimming turned pale skin grey-green. */
+function rigFrame(r, now, st, talking, lip) {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches && !P.exporting;
+  return r.frame({ t: now / 1000, mood: st.expr, talking, level: P.mode === 'audio' ? P.level : null,
+    word: lip ? lip.word : null, frac: lip ? lip.frac : 0, reduce, mouthAnim: S.mouthAnim !== false });
+}
 /* a character's picture and the box it is placed by: a sprite set drawn on one canvas size keeps one scale and position */
 function figure(im, idle) {
   if (!im) return null;
@@ -1577,11 +1609,15 @@ function figure(im, idle) {
   const idleM = idle && idle._m;
   return { im, iw, ih, own, ref: (idleM && idleM.iw === iw && idleM.ih === ih) ? idleM : own, head: im._head || (idle && idle._head) || null };
 }
-function drawFig(f, cx, base, sc, flip, bob, pop, squash, dim) {
+/* an animated character (rot, breath, and the back hair she draws underneath: _under) sways and breathes from the
+   bottom middle of her figure box, turned with the same drawing that scales her */
+function drawFig(f, cx, base, sc, flip, bob, pop, squash, dim, rot, breath) {
   if (!f.im._bust) { const dw = f.ref.w * sc; g.fillStyle = 'rgba(0,0,0,.28)'; g.beginPath(); g.ellipse(cx, base - 6, dw * 0.32 * (1 + bob / 400), 22, 0, 0, 7); g.fill(); }
   g.save(); if (dim && 'filter' in g) g.filter = 'brightness(0.8) saturate(0.9)';
-  g.translate(cx, base + bob); g.scale(pop * flip / squash, pop * squash);
-  g.drawImage(f.im, -(f.ref.x + f.ref.w / 2) * sc, -(f.ref.y + f.ref.h) * sc, f.iw * sc, f.ih * sc); g.restore();
+  g.translate(cx, base + bob); g.scale(pop * flip / squash, pop * squash * (breath || 1)); if (rot) g.rotate(rot);
+  const ox = -(f.ref.x + f.ref.w / 2) * sc, oy = -(f.ref.y + f.ref.h) * sc;
+  if (f.im._under) f.im._under(g, ox, oy, sc);
+  g.drawImage(f.im, ox, oy, f.iw * sc, f.ih * sc); g.restore();
 }
 function motion(now, speaking, st) {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches && !P.exporting;
@@ -1617,13 +1653,15 @@ function drawCharacter(now, s) {
   P.speaker = 't';
   const pose = currentPose(now, s, speaking);
   P.pose = pose; P.poseChangedAt = PS.exprAt;
-  const im = poseImg(pose);
+  const rg = rigOf('t'), im = rg ? rg.canvas : poseImg(pose);
   const f = figure(im, charImgs.idle); if (!f) return;
   const BW = 620, BH = 700, bx = W - BW - 30, by = H - BH - 20;
   const sc = Math.min(BW / f.ref.w, BH / f.ref.h, BW * 1.15 / f.own.w, BH * 1.1 / f.own.h);
-  const m = motion(now, speaking, PS), flip = S.flip ? -1 : 1;
+  let m = motion(now, speaking, PS); const flip = S.flip ? -1 : 1;
+  P.face = null;
+  if (rg) { const o = rigFrame(rg, now, PS, speaking, speaking ? lipNow(s, sceneProgress(now)) : null); m = { bob: o.bob * sc, pop: m.pop, squash: 1, rot: -o.sway * Math.PI / 180, breath: o.breath }; P.face = { t: o, s: null }; }
   const cx = bx + BW / 2, base = im._bust ? H + 40 : by + BH;
-  drawFig(f, cx, base, sc, flip, m.bob, m.pop, m.squash, false);
+  drawFig(f, cx, base, sc, flip, m.bob, m.pop, m.squash, false, m.rot, m.breath);
   if (pose === 'point' && P.pointTarget && speaking) drawPointer(now, f, cx, base, m.bob, sc, flip);
   drawReaction(now, cx, by);
 }
@@ -1631,21 +1669,26 @@ function drawCharacter(now, s) {
    her. Whoever is talking is drawn in front at full size and moves with her voice; the other listens a little smaller
    and dimmer. Two pictures with a marked face (head) are scaled so the faces match; others fit the same box. */
 function drawDuo(now, s, speaking) {
-  const turn = turnNow(s, sceneProgress(now));
+  const p = sceneProgress(now), turn = turnNow(s, p);
   const tTalk = speaking && turn.on && turn.who === 't', sTalk = speaking && turn.on && turn.who === 's';
   P.speaker = turn.who;
   const tPose = teacherPose(now, s, turn, speaking), sPose = studentPose(now, s, turn, speaking);
   P.pose = tPose; P.poseChangedAt = PS.exprAt; P.pose2 = sPose;
-  const tf = figure(poseImg(tPose), charImgs.idle), sf = figure(poseImg2(sPose), charImgs2.idle);
+  const tr = rigOf('t'), sr = rigOf('s');
+  const tf = figure(tr ? tr.canvas : poseImg(tPose), charImgs.idle), sf = figure(sr ? sr.canvas : poseImg2(sPose), charImgs2.idle);
   if (!tf || !sf) return;
   const BW = 500, BH = 640, HEAD = 215;
   const scaleOf = f => f.head && tf.head && sf.head ? HEAD / f.head.w : Math.min(BW / f.ref.w, BH / f.ref.h);
   const front = turn.who, kT = front === 't' ? 1 : 0.92, kS = front === 's' ? 1 : 0.92;
   const tx = W * 0.71, sx = W * 0.29, baseOf = f => f.im._bust ? H + 40 : H - 30;
-  const tm = motion(now, tTalk, PS), sm = motion(now, sTalk, PS2);
+  let tm = motion(now, tTalk, PS), sm = motion(now, sTalk, PS2);
+  const lip = tTalk || sTalk ? lipNow(s, p) : null;
+  P.face = { t: null, s: null };
+  if (tr) { const o = rigFrame(tr, now, PS, tTalk, tTalk ? lip : null); tm = { bob: o.bob * scaleOf(tf) * kT, pop: tm.pop, squash: 1, rot: -o.sway * Math.PI / 180, breath: o.breath }; P.face.t = o; }
+  if (sr) { const o = rigFrame(sr, now, PS2, sTalk, sTalk ? lip : null); sm = { bob: o.bob * scaleOf(sf) * kS, pop: sm.pop, squash: 1, rot: -o.sway * Math.PI / 180, breath: o.breath }; P.face.s = o; }
   const tFlip = S.flip ? -1 : 1, sFlip = -1;                                     // the student faces the teacher
-  const drawT = () => drawFig(tf, tx, baseOf(tf), scaleOf(tf) * kT, tFlip, tm.bob, tm.pop, tm.squash, front !== 't');
-  const drawS = () => drawFig(sf, sx, baseOf(sf), scaleOf(sf) * kS, sFlip, sm.bob, sm.pop, sm.squash, front !== 's');
+  const drawT = () => drawFig(tf, tx, baseOf(tf), scaleOf(tf) * kT, tFlip, tm.bob, tm.pop, tm.squash, front !== 't' && !tr, tm.rot, tm.breath);
+  const drawS = () => drawFig(sf, sx, baseOf(sf), scaleOf(sf) * kS, sFlip, sm.bob, sm.pop, sm.squash, front !== 's' && !sr, sm.rot, sm.breath);
   if (front === 's') { drawT(); drawS(); } else { drawS(); drawT(); }
   if (tPose === 'point' && P.pointTarget && tTalk) drawPointer(now, tf, tx, baseOf(tf), tm.bob, scaleOf(tf) * kT, tFlip);
   drawReaction(now, tx, baseOf(tf) - tf.ref.h * scaleOf(tf) * kT);
@@ -3973,6 +4016,7 @@ function renderCast() {
     const link = a => { if (!/^https:\/\//.test(a.url || '')) return document.createTextNode(a.by || ''); const x = el('a', null, a.by); x.href = a.url; x.target = '_blank'; x.rel = 'noopener noreferrer'; return x; };
     if (same) hint.append('The built-in characters, ' + (arts[0].name || 'Yuki') + ' and ' + (arts[1].name || 'Momo') + ', are drawn by ', link(arts[0]), ', with small marks added. ');
     else arts.forEach(a => hint.append((a.credit || '') + (a.by && a.url ? ' (' : ''), a.by && a.url ? link(a) : '', a.by && a.url ? '). ' : '. '));
+    if (arts.some(a => a.rig) && RIG && (!duo || RIG2)) hint.append('They blink, breathe and talk with the artist\'s own faces. ');
     hint.append('Videos that show them end with a one-line credit to the artist.');
   }
   $('#castHint').textContent = (duo ? c.t + ' explains. ' + c.s + ' asks what you would ask, guesses wrong and sums up. Applies to new videos.' : 'One character explains everything. Applies to new videos.') + (isOnline(activeVoice()) ? ' They speak with your ElevenLabs voices, picked in the Voice studio.' : isCloud(activeVoice()) ? ' They speak with real voices, picked in the Voice studio.' : '');

@@ -41,9 +41,12 @@ PICTURES
   commercial projects. however you can't resell the sprite on its own." Made from the artist's layered file: for each
   character one hair style and colour, one outfit and the accessories (glasses; a flower clip) switched on, with one
   of the artist's own faces for each expression, then flattened, cropped and scaled; small marks added next to the
-  head (a glint, sparkles, an exclamation mark, thought bubbles, a sweat drop and a scribble). Only the finished
-  pictures are included (engine/character-art.js and engine/character-art-2.js), not the artist's file. Videos that
-  show the built-in characters end with "Character art: sutemo" on their last screen.
+  head (a glint, sparkles, an exclamation mark, thought bubbles, a sweat drop and a scribble). Since v8.6 the same
+  pictures are also included in parts, so the characters can blink, talk, breathe and sway: the hair behind and in
+  front, the body and outfit, the accessory, the eyes and the mouth of nine of the artist's faces, and the marks, each
+  cropped and scaled like the pictures. Only these finished pictures are included (engine/character-art.js and
+  engine/character-art-2.js), not the artist's file. Videos that show the built-in characters end with "Character
+  art: sutemo" on their last screen.
 
 RUNTIME AND LIBRARIES
 - ONNX Runtime Web (1.30 for voices; 1.31 inside Transformers.js for the AI writer). Copyright (c) Microsoft Corporation. MIT License.
