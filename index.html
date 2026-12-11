@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Doomscroll Lectures</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ffd23f'/%3E%3Ccircle cx='32' cy='38' r='18' fill='%232ec4b6'/%3E%3Ccircle cx='25' cy='34' r='4' fill='%23fff'/%3E%3Ccircle cx='39' cy='34' r='4' fill='%23fff'/%3E%3Cpath d='M32 8l18 7-18 7-18-7z' fill='%2316181d'/%3E%3C/svg%3E">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'sha256-DtZBNXvUerhHJnBV8uzwu7lKea9kF5o+dIngWKQfWEw=' 'sha256-rVtcie4e7n1Me1ysKgjDgzOyR/D1OVtv2RCFqDzlvek=' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co https://api.groq.com https://openrouter.ai https://api.elevenlabs.io https://en.wikipedia.org https://sv.wikipedia.org https://de.wikipedia.org https://fr.wikipedia.org https://es.wikipedia.org https://it.wikipedia.org https://nl.wikipedia.org https://da.wikipedia.org https://no.wikipedia.org https://fi.wikipedia.org https://pl.wikipedia.org https://pt.wikipedia.org https://commons.wikimedia.org https://upload.wikimedia.org; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'sha256-DtZBNXvUerhHJnBV8uzwu7lKea9kF5o+dIngWKQfWEw=' 'sha256-j+4fP3JnQc7LLYrLBjnpAfxcNrIIpuRwImKdELD/+T4=' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co https://api.groq.com https://openrouter.ai https://api.elevenlabs.io https://en.wikipedia.org https://sv.wikipedia.org https://de.wikipedia.org https://fr.wikipedia.org https://es.wikipedia.org https://it.wikipedia.org https://nl.wikipedia.org https://da.wikipedia.org https://no.wikipedia.org https://fi.wikipedia.org https://pl.wikipedia.org https://pt.wikipedia.org https://commons.wikimedia.org https://upload.wikimedia.org https://simple.wikipedia.org; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="dsl-voice-server" content="">
 <script>
@@ -19,6 +19,7 @@
 <script src="engine/g2p.js"></script>
 <script src="engine/plot.js"></script>
 <script src="engine/pictures.js"></script>
+<script src="engine/explain.js"></script>
 <script src="engine/cutout.js"></script>
 <script src="engine/phonon.js"></script>
 <script src="engine/writer.js"></script>
@@ -267,6 +268,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 20px 28px;color:var(--muted);fon
         <button class="btn" id="copyBtn" type="button">Copy narration</button>
       </div>
       <p class="status" id="playStatus">Example lecture loaded. Press Play.</p>
+      <p class="hint" id="wikiNote" hidden></p>
       <div class="controls" id="saveAgainRow" hidden><button class="btn ink" id="saveAgain" type="button">Save the video</button></div>
       <p class="hint" id="exportHint"></p>
       <p class="hint" id="codecHint" hidden></p>
@@ -318,6 +320,11 @@ footer{max-width:1240px;margin:0 auto;padding:0 20px 28px;color:var(--muted);fon
       <h3>Pictures</h3>
       <label class="check"><input type="checkbox" id="picsOn" checked> Show real pictures in history videos: paintings, maps, documents, portraits and photos from Wikipedia's picture library (Wikimedia Commons), freely licensed only, with the artist and licence shown under each picture</label>
       <p class="hint">Wars and other violent topics only get paintings, maps, documents and portraits, never photos, and anything gory is left out. To find a picture, the app sends Wikipedia only the names it looks up (like "Storming of the Bastille"), never your text. Pictures need the internet while a video is made; then they are kept with the video in this browser.</p>
+    </div>
+    <div class="model col" style="gap:8px">
+      <h3>Explanations</h3>
+      <label class="check"><input type="checkbox" id="wikiOn" checked> Explain with Wikipedia too: before a script is written, the app looks up your text's topic and section headings on Wikipedia (Simple English Wikipedia first), so the script can explain the words your text uses without explaining them</label>
+      <p class="hint">Your text stays what the video teaches. Only the names looked up (like "Friction") go to Wikipedia, never your text, and each is looked up once a month at most. Wikipedia's text is under CC BY-SA 4.0, so a video that uses it names the articles on its end card and in the video file.</p>
     </div>
     <div class="model col" style="gap:8px">
       <h3>Script writer</h3>
@@ -779,6 +786,7 @@ function loadLecture(lec) {
   P.durs = lec.scenes.map(s => estDur(s));
   PIC.warm(lec, 0).catch(() => {});
   setStatus('#playStatus', '"' + lec.title + '" is ready. Press Play.');
+  renderWikiNote(lec);
   renderQuizLocked(); renderVoPanel(); autoVoice();
 }
 /* who/what made the audio that's playing: drives the on-video label and the end-card credit */
@@ -1342,6 +1350,8 @@ const PIC = (() => {
 })();
 $('#picsOn').checked = S.pics !== false;
 $('#picsOn').addEventListener('change', e => { S.pics = e.target.checked; save(); });
+$('#wikiOn').checked = S.wiki !== false;
+$('#wikiOn').addEventListener('change', e => { S.wiki = e.target.checked; save(); });
 const picOf = sc => { const p = sc && sc.pic; return S.pics !== false && p && typeof p === 'object' && PIC.has(p.file) ? p : null; };
 /* the credit for a video's pictures, on its end card and in the file */
 function picCredit() {
@@ -1707,7 +1717,18 @@ function drawEnd(now) {
   if (art) { g.font = '700 26px ' + F.b; g.fillStyle = 'rgba(255,255,255,.45)'; g.fillText(art, W / 2, 872); }
   const pc = picCredit();
   if (pc) { g.font = '700 26px ' + F.b; g.fillStyle = 'rgba(255,255,255,.45)'; g.fillText(pc, W / 2, art ? 914 : 872); }
+  const wc = wikiCredit();
+  if (wc) { g.font = '700 26px ' + F.b; g.fillStyle = 'rgba(255,255,255,.45)'; g.fillText(wc, W / 2, 872 + 42 * ((art ? 1 : 0) + (pc ? 1 : 0))); }
   g.textAlign = 'left'; g.globalAlpha = 1;
+}
+/* explanations from Wikipedia (engine/explain.js): the end card's credit line, and the articles under the player */
+const wikiCredit = () => self.DSLExplain && P.lec ? self.DSLExplain.credit(P.lec.wiki) : '';
+function renderWikiNote(lec) {
+  const box = $('#wikiNote'), X = self.DSLExplain; if (!box) return;
+  const list = X ? X.cleanWiki(lec && lec.wiki) : [];
+  box.textContent = ''; box.hidden = !list.length; if (!list.length) return;
+  box.append('Explanations from Wikipedia (CC BY-SA 4.0): ');
+  list.forEach((it, i) => { if (i) box.append(', '); const a = el('a', '', it.page); a.href = X.pageUrl(it); a.target = '_blank'; a.rel = 'noopener noreferrer'; box.append(a); });
 }
 /* the artists of the built-in pictures this video shows (a viewer's own pictures need no credit here) */
 function artCredit() {
@@ -2023,16 +2044,20 @@ async function generate(focusLec) {
     if (opts.photoCount) {
       images = photos.map(p => p.blob);
     }
+    // explanations from Wikipedia for the writers: only the names looked up leave this browser
+    wikiNoteNow = ''; opts.explain = await explainFor(trimmed, opts, say);
     let text;
     const offS = window.app.llm.onStatus ? window.app.llm.onStatus(({ job: j, text: t, frac }) => { if (j === job && t) say(t); if (j === job && typeof frac === 'number') $('#genFill').style.width = Math.round(6 + 89 * frac) + '%'; }) : () => {};
     try { text = await window.app.llm.generate({ provider: 'local', writer: S.writer || 'auto', aiw: S.aiwModel === 'small' ? 'small' : 'std', groqModel: S.groqModel || '', schema: scriptSchema(), source: trimmed, opts: Object.assign({}, opts, { range: LEN[opts.len] }) }, buildPrompt(self.DSLAiPrompt ? self.DSLAiPrompt.fit(trimmed, self.DSLAiPrompt.BUDGET.chrome) : trimmed.slice(0, 6000), opts), [], job); } finally { off(); offS(); }
-    const lec = validate(extractJSON(text || ''));
+    const raw = extractJSON(text || ''), lec = validate(raw);
     // a writer that wrote for one character (Chrome's built-in AI, say): the student's questions and reactions are added
     if (opts.duo && !isDuo(lec) && self.DSLWriter && self.DSLWriter.duoize) { try { self.DSLWriter.duoize(lec, opts); } catch (e) { /* stays one character */ } }
     if (opts.duo && isDuo(lec)) lec.cast = Object.assign({}, opts.duo);
     lec.source = self.DSLAiPrompt ? self.DSLAiPrompt.fit(trimmed, self.DSLAiPrompt.BUDGET.saved) : trimmed.slice(0, 4000); lec.created = Date.now(); lec.mode = mode;
     if (part) lec.series = { sid: part.sid, i: part.i, n: part.n, titles: part.titles, len: opts.len };
-    const picNote = await addPictures(lec, trimmed, opts, say);
+    const wiki = self.DSLExplain ? self.DSLExplain.cleanWiki(raw && raw.wiki) : [];
+    if (wiki.length) lec.wiki = wiki;                                 // the Wikipedia articles its explanations came from
+    const picNote = (await addPictures(lec, trimmed, opts, say)) + wikiDone(lec);
     S.lectures.unshift(lec); S.lectures = S.lectures.slice(0, 40); save();
     PIC.gc();
     renderLibrary();
@@ -2069,6 +2094,34 @@ async function addPictures(lec, src, opts, say) {
     if (r.busy) return ' (No pictures this time: Wikipedia is busy.)';
     return '';
   } catch (e) { strip(); return ''; }
+}
+/* Explanations from Wikipedia (engine/explain.js): before a script is written, the text's topic and section headings are
+   looked up, and the writers get the plain first sentences of the articles that are about the same thing as the text.
+   Only the names looked up go to Wikipedia. Without an answer within 8 seconds, the script is written without them. */
+let wikiNoteNow = '';
+const wikiOn = () => S.wiki !== false && !!self.DSLExplain;
+async function explainFor(src, opts, say) {
+  if (!wikiOn() || !src || src.length < 60) return [];
+  const X = self.DSLExplain, W = self.DSLWriter;
+  let title = '';
+  try { title = W ? W.write(src.slice(0, 20000), { len: 'standard' }).title || '' : ''; } catch (e) { title = ''; }
+  const lang = W && W.detect ? W.detect(src) : 'en';
+  if (!X.names(src, { lang, title }).length) return [];
+  say('Looking up explanations on Wikipedia…');
+  const ac = new AbortController(), off = () => ac.abort(), t = setTimeout(() => ac.abort(), 8000);
+  const outer = genAbort ? genAbort.signal : null; if (outer) outer.addEventListener('abort', off, { once: true });
+  try {
+    const r = await X.find(src, picIO(), { lang, title, signal: ac.signal });
+    if (!r.items.length && r.offline) wikiNoteNow = ' (No explanations from Wikipedia: it couldn\'t be reached.)';
+    else if (!r.items.length && r.busy) wikiNoteNow = ' (No explanations from Wikipedia this time: it is busy.)';
+    return r.items;
+  } catch (e) { return []; }
+  finally { clearTimeout(t); if (outer) outer.removeEventListener('abort', off); }
+}
+function wikiDone(lec) {
+  const l = self.DSLExplain ? self.DSLExplain.cleanWiki(lec.wiki) : [];
+  if (!l.length) return wikiNoteNow;
+  return ' Explanations from Wikipedia: ' + l.slice(0, 3).map(x => x.page).join(', ') + (l.length > 3 ? ' and more' : '') + '.';
 }
 /* how the page talks to Wikipedia: plain requests with no cookies and no referrer, each given up after 15 seconds; the
    answers are size-checked, and a picture must really be a picture before it is kept */
@@ -2398,7 +2451,8 @@ function metaText(cr) {
   const art = artCredit();
   const pc = picCredit();
   const pf = picFileCredits();
-  return 'Made with Doomscroll Lectures. AI-generated script. Voice: ' + voice + '.' + (art ? ' ' + art + '.' : '') + (pc ? ' ' + pc + '.' : '') + (pf ? ' Picture credits: ' + pf + '.' : '');
+  const wf = self.DSLExplain ? self.DSLExplain.fileCredit(P.lec && P.lec.wiki) : '';
+  return 'Made with Doomscroll Lectures. AI-generated script. Voice: ' + voice + '.' + (art ? ' ' + art + '.' : '') + (pc ? ' ' + pc + '.' : '') + (pf ? ' Picture credits: ' + pf + '.' : '') + (wf ? ' ' + wf + '.' : '');
 }
 function setControlsBusy(on) {
   ['#playBtn', '#prevBtn', '#nextBtn', '#exportBtn', '#genBtn', '#studioBtn', '#voiceSel', '#voCloneGo', '#voSync', '#voRemove'].forEach(id => { const e = $(id); if (e) e.disabled = on; });

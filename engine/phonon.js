@@ -40,14 +40,20 @@
   const RESPELL = [[/\bhypotenuses\b/gi, 'hypa-tenuses'], [/\bhypotenuse\b/gi, 'hypa-tenuse']];      // all 14 voices said this right in 56 of 56 test clips
   const INTRO = /(^|[.!?]\s+|,\s+)((?:[Ii]n|[Bb]y|[Ff]rom|[Bb]etween|[Dd]uring|[Uu]ntil|[Aa]fter|[Bb]efore|[Ss]ince|[Aa]round|[Tt]hroughout)\b[^,.;:!?]{0,40}?\b(?:1\d{3}|20\d{2})s?)\s+(?=(?:\p{Lu}|(?:the|a|an|it|its|they|their|he|she|his|her|we|this|these|those|there|many|most|some|several|both|all)\b))/gu;
   const LETTER = /(^|[\s(\[])([b-hj-z])(?=[\s,.;:!?)\]]|$)/g;
-  const LETTER_A = /\ba(?=\s+(?:is|equals|plus|minus|times|over|squared|cubed|divided by)\b|\s*,\s*b\b|\s+and\s+b\b)/g;
+  // the letter A, not the word "a" (before the single letters are capitalised): before an operator or a variable ("u plus
+  // a t", "4 a c"), or after a number or a variable at the end of a clause ("m a."); "a 10 minute walk", "In 1990 a war"
+  // and "a t-shirt" keep the word
+  const LETTER_A = new RegExp(['\\ba(?=\\s+(?:is|equals|plus|minus|times|over|squared|cubed|divided by|sub|bar|hat|prime)\\b|\\s*,\\s*b\\b|\\s+and\\s+b\\b|\\s+(?:to\\s+)?[b-z](?=[\\s,.;:!?)\\]]|$))',
+    '(?<=(?:^|\\s)(?:\\d+|[b-z]|by|and|or|plus|minus|times|equals|over|of|from)\\s)a(?=\\s*(?:$|[.,;:!?]))',         // "m a.", "divide by a."
+    '(?<=\\b(?:[Ss]ides?|[Aa]ngle|[Ll]etter|[Vv]itamin|[Oo]ption|[Vv]ariable)\\s)a\\b',                               // "vitamin a"
+    '(?<=\\b(?:[Pp]oint|[Pp]lan|[Tt]ype|[Pp]art|[Gg]rade|[Cc]all|[Cc]alled|[Vv]alue)\\s)a(?=\\s+(?:of|lies|has|was)\\b)'].join('|'), 'g');   // "point a lies…"
   function prep(text) {
     const G = g2p();
     let t = String(text == null ? '' : text).replace(/\s+/g, ' ').trim();
     t = t.replace(/\be\.g\.,?/gi, 'for example,').replace(/\bi\.e\.,?/gi, 'that is,').replace(/\betc\./gi, 'et cetera.');
-    if (G && G.speech) t = G.speech(t, 'en');
+    if (G && G.reading) t = G.reading(t, 'en'); else if (G && G.speech) t = G.speech(t, 'en');
     t = t.replace(INTRO, '$1$2, ');
-    t = t.replace(LETTER, (m, pre, ch) => pre + ch.toUpperCase()).replace(LETTER_A, 'A');
+    t = t.replace(LETTER_A, 'A').replace(LETTER, (m, pre, ch) => pre + ch.toUpperCase());
     for (const [re, to] of RESPELL) t = t.replace(re, to);
     return t;
   }

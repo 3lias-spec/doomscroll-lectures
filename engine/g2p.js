@@ -129,8 +129,13 @@
   /* ---- light part-of-speech guess for words whose pronunciation depends on it (read, use, live, close...) ---- */
   const BEFORE_VERB = new Set(['to', 'will', 'would', 'can', 'could', 'should', 'must', 'may', 'might', 'shall', "don't", "doesn't", "didn't", "won't", "can't", 'cannot', 'i', 'you', 'we', 'they', 'not', 'please', "let's", 'never', 'always', 'also']);
   const BEFORE_NOUN = new Set(['the', 'a', 'an', 'this', 'that', 'these', 'those', 'my', 'your', 'his', 'her', 'its', 'our', 'their', 'each', 'every', 'some', 'any', 'no', 'of', 'in', 'on', 'at', 'for', 'with', 'one', 'two', 'three', 'first', 'second', 'which', 'what']);
-  const LETTER_A_NEXT = new Set(['squared', 'cubed', 'plus', 'minus', 'times', 'equals', 'over', 'divided', 'is', 'and', 'or', 'to']);
-  const LETTER_A_PREV = new Set(['side', 'sides', 'point', 'angle', 'letter', 'vitamin', 'option', 'plan', 'type', 'part', 'grade', 'plus', 'minus', 'times', 'equals', 'by', 'and', 'call', 'called', 'variable', 'value', 'from', 'of']);
+  const LETTER_A_NEXT = new Set(['squared', 'cubed', 'plus', 'minus', 'times', 'equals', 'over', 'divided', 'is', 'and', 'or', 'to', 'sub', 'bar', 'hat', 'dot', 'prime', 'union', 'intersect', 'given']);
+  // after these the letter A: "vitamin a", "angle a", "side a"; after these only before "of", "lies", "has" or "was":
+  // "point a lies on…", "part a of…", but "is called a reaction", "type a word", "plan a trip" keep the word. After
+  // "of", "from", "by", "and", "times" or "plus" it is the letter only at the end of a clause or before a variable or an
+  // operator ("divide by a.", "from a to b"): before v8.7 "the end of a war" and "a cat and a dog" were said with "AY".
+  const LETTER_A_NOUN = new Set(['side', 'sides', 'angle', 'letter', 'vitamin', 'option', 'variable']);
+  const LETTER_A_LABEL = new Set(['point', 'plan', 'type', 'part', 'grade', 'call', 'called', 'value']);
 
   /* British spellings the American dictionaries don't have ("decolonisation" was read "deco-lo-ni-si-an"). A spelling
      is tried only when the dictionary doesn't know the word, and kept only when it knows the American one, so these
@@ -161,6 +166,13 @@
     const up = (a, b) => (a.length === 4 && b.length === 2 ? +(a.slice(0, 2) + b) : +b) > +a;
     return t.replace(BETWEEN, (m, w, a, b) => up(a, b) ? w + ' ' + a + (sv ? ' och ' : ' and ') + b : m)
       .replace(DECADES, '$1' + to).replace(RANGE, (m, a, b) => up(a, b) ? a + to + b : m);
+  }
+  /* the maths reading every voice shares (engine/aiprompt.js spoken(): "dxdt" is "d x by d t", "9.8 m/s²" "9.8 metres per
+     second squared"); it includes the rules above. Lines the writers already read come back unchanged. */
+  function reading(text, lang) {
+    let A = null;
+    try { A = typeof module !== 'undefined' && module.exports ? require('./aiprompt.js') : root.DSLAiPrompt; } catch (e) { A = null; }
+    return A && A.spoken ? A.spoken(text, lang) : speech(text, lang);
   }
   function create(data) {
     const golds = data.gold, silvers = data.silver, predict = makeOov(data.oov);
@@ -328,8 +340,8 @@
     }
     const WORDS = { '=': ' equals ', '×': ' times ', '·': ' times ', '÷': ' divided by ', '−': ' minus ', '<': ' is less than ', '>': ' is greater than ', '≤': ' is at most ', '≥': ' is at least ', '≈': ' is about ', '≠': ' is not equal to ', '°': ' degrees ', '²': ' squared ', '³': ' cubed ', '√': ' the square root of ', 'π': ' pi ', '→': ' gives ', '±': ' plus or minus ', '∞': ' infinity ', '#': ' number ', '^': ' to the power of ', '~': ' about ', '|': ', ', '*': ' ', '_': ' ', '\\': ' ', '`': ' ' };
     function normalize(text) {
-      let t = String(text == null ? '' : text).normalize('NFKC').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[‘’ʼ]/g, "'").replace(/[  -​ ⁠﻿]/g, ' ');
-      t = speech(t, 'en');
+      let t = reading(String(text == null ? '' : text), 'en');
+      t = t.normalize('NFKC').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[‘’ʼ]/g, "'").replace(/[  -​ ⁠﻿]/g, ' ');
       t = t.replace(/\be\.g\.,?/gi, 'for example,').replace(/\bi\.e\.,?/gi, 'that is,').replace(/\betc\.(?=\s+[a-z]|\s*[,;])/gi, 'et cetera').replace(/\betc\./gi, 'et cetera.');
       t = t.replace(/(\d)\s*[x×]\s*(?=\d)/g, '$1 times ').replace(/(\d)\s*\/\s*(?=\d)/g, '$1 over ').replace(/(\d)\s*-\s*(?=\d)/g, '$1 minus ').replace(/(\d)\s*\+\s*(?=\d)/g, '$1 plus ');
       t = t.replace(/\s[-–]\s|—|–/g, ' — ').replace(/\.{3,}/g, '…');
@@ -359,12 +371,15 @@
       for (let i = toks.length - 1; i >= 0; i--) {
         const t = toks[i];
         if (t.punct) { if (has(t.p, NON_QUOTE_PUNCTS)) ctx = { futureVowel: null, futureTo: false }; continue; }
-        let prev = ''; for (let j = i - 1; j >= 0; j--) { if (toks[j].punct) { if (has(toks[j].p, NON_QUOTE_PUNCTS)) break; continue; } prev = toks[j].text.toLowerCase(); break; }
-        let next = ''; for (let j = i + 1; j < toks.length; j++) { if (toks[j].punct) break; next = toks[j].text.toLowerCase(); break; }
+        let prev = '', prevRaw = ''; for (let j = i - 1; j >= 0; j--) { if (toks[j].punct) { if (has(toks[j].p, NON_QUOTE_PUNCTS)) break; continue; } prevRaw = toks[j].text; prev = prevRaw.toLowerCase(); break; }
+        let next = '', nextRaw = ''; for (let j = i + 1; j < toks.length; j++) { if (toks[j].punct) break; nextRaw = toks[j].text; next = nextRaw.toLowerCase(); break; }
         const low = t.text.toLowerCase();
         let tag = BEFORE_VERB.has(prev) ? 'VERB' : BEFORE_NOUN.has(prev) ? 'NOUN' : null;
         if (low === 'read' && /^(have|has|had|was|were|been|already|just)$/.test(prev)) tag = 'VBD';
-        if (t.text === 'a' || t.text === 'A') t.p = (LETTER_A_NEXT.has(next) || LETTER_A_PREV.has(prev) || (!next && prev)) ? get(golds, 'A') : 'ɐ';
+        // the letter A, not the word "a": before a variable ("u plus a t", "4 a c"), or after a number or a variable at the
+        // end of a clause ("m a."). Before or after a number alone it stays the word: "a 10 minute walk", "In 1990 a war".
+        const letterNext = /^[b-z]$/.test(nextRaw), maths = letterNext || ((/^\d+$/.test(prev) || /^[b-z]$/.test(prevRaw)) && !next);
+        if (t.text === 'a' || t.text === 'A') t.p = (LETTER_A_NEXT.has(next) || LETTER_A_NOUN.has(prev) || (LETTER_A_LABEL.has(prev) && /^(?:of|lies|has|was)$/.test(next)) || (!next && prev) || maths) ? get(golds, 'A') : 'ɐ';
         else t.p = wordPhones(t.text, tag, ctx);
         if (t.p == null) t.p = '';
         ctx = nextCtx(ctx, t.p, t.text);
@@ -384,6 +399,6 @@
     return { phonemize, words, normalize, lookup: w => lexWord(w, null, { futureVowel: null, futureTo: false }), oov: w => fallback(w) };
   }
 
-  const api = { create, applyStress, speech, americanSpellings };
+  const api = { create, applyStress, speech, reading, americanSpellings };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.DSLG2P = api;
 })(typeof self !== 'undefined' ? self : this);

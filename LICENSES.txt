@@ -33,6 +33,13 @@ SCRIPT WRITING
   2.0. It is not part of this folder: the app downloads it from Hugging Face only when you press "Set up the AI writer"
   (the ONNX exports onnx-community/Qwen3.5-4B-ONNX-OPT and Qwen3.5-2B-ONNX-OPT, 4-bit files, at pinned versions, each
   16 MB piece checked against a fingerprint).
+- Explanations from Wikipedia (optional, online, on by default; Settings > Explanations): before a script is written,
+  the app looks up the text's topic and section headings on Wikipedia (Simple English Wikipedia first for an English
+  text) and gives the writers the first one or two sentences of the matching articles. Only the names looked up go to
+  Wikipedia, never your text. Wikipedia's text is by Wikipedia's contributors under the Creative Commons
+  Attribution-ShareAlike 4.0 licence (https://creativecommons.org/licenses/by-sa/4.0/). Nothing of it is part of this
+  folder. A video that uses it ends with "Explanations: Wikipedia (CC BY-SA 4.0)" on its last screen, and its video
+  file names each article with its address and the licence.
 
 PICTURES
 - U2-Net small (U2NETP), used to cut characters out of busy backgrounds. Copyright Xuebin Qin and others. Apache License 2.0.

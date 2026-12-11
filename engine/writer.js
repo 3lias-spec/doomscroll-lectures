@@ -15,7 +15,15 @@
     'still yet already around within without across along among per via etc eg ie e g i e also called whether since upon onto toward towards').split(/\s+/));
   const STOP_SV = new Set(('och att det som en ett är var för på med av inte den till har om de så vi man kan när från eller hur vad vilka vilken ' +
     'detta denna dessa där här ska skulle blir blev bli också men bara mycket mer mest många olika andra annan sin sina sitt dess deras vara varit ' +
-    'hade efter innan under över mellan genom utan vid alla allt något några varje samma både kallas kallad används använder exempel till exempel').split(/\s+/));
+    'hade efter innan under över mellan genom utan vid alla allt något några varje samma både kallas kallad används använder exempel till exempel ' +
+    // adverbs, pronouns, helping verbs and the nouns of fixed phrases ("med hjälp av", "på grund av", "i stället för"): never
+    // a key term ("Så vad är därför?" was a student's question in v8.6)
+    'därför dessutom alltså sedan sen då nu redan ännu fortfarande ofta alltid aldrig ibland även ju väl nog kanske mindre lite ganska väldigt ' +
+    'endast enbart bland annat främst särskilt eftersom medan tills trots varken antingen samt vilket därmed därefter därigenom dit varifrån vem vems ' +
+    'jag du han hon mig dig honom henne oss er dem sig min mitt mina din ditt dina hans hennes vår vårt våra ert era själv själva egen eget egna ' +
+    'ingen inget inga kunde kunnat skall vill ville måste får fick fått bör borde brukar gör gjorde gjort göra finns fanns funnits sker skedde går gick ' +
+    'kommer kom tog ger gav lät låter behöver verkar blivit haft hos mot före kring runt bakom framför bredvid inom utanför längs enligt åt ' +
+    'hjälp grund stället slutet början sätt').split(/\s+/));
   const ABBR = /\b(e\.g|i\.e|etc|vs|mr|mrs|ms|dr|prof|fig|no|approx|ca|t\.ex|bl\.a|d\.v\.s|dvs|osv|st|jr|sr|inc|ltd|co)\./gi;
 
   /* ---------- small text helpers ---------- */
@@ -79,6 +87,7 @@
     return { text: prime(out.join('\n').replace(/\n{3,}/g, '\n\n').trim()), heads };
   }
   /* maths left in a spoken line is read out in words by the shared safety net (engine/aiprompt.js), when it is loaded */
+  const explainNet = () => (root && root.DSLExplain) || (typeof self !== 'undefined' && self.DSLExplain) || (() => { try { return require('./explain.js'); } catch (e) { return null; } })();
   const spokenNet = () => (root && root.DSLAiPrompt) || (typeof self !== 'undefined' && self.DSLAiPrompt) || (() => { try { return require('./aiprompt.js'); } catch (e) { return null; } })();
   /* the sentence a scene is built on, short enough for the board: whole when it fits, else its first clause */
   function boardLine(s) {
@@ -323,26 +332,31 @@
   function talkItThrough(scenes, c) {
     const N = { t: nameOf(c.names && c.names.t, 'Yuki'), s: nameOf(c.names && c.names.s, 'Momo') };
     const sv = c.sv, term = c.term || '';
+    // a person as the topic: "who was…", in the text's own tense
+    const who = t => !!c.person && String(t || '').replace(/^(?:the|den|det)\s+/i, '').trim() === c.person, be = sv ? (c.past ? 'var' : 'är') : (c.past ? 'was' : 'is');
     const L = sv ? {
-      hook: () => N.t + ', vad är egentligen ' + term + '?', hookT: 'Ge mig en minut, så kan du förklara det själv.',
+      hook: () => who(term) ? N.t + ', vem ' + be + ' egentligen ' + term + '?' : N.t + ', vad är egentligen ' + term + '?', hookT: 'Ge mig en minut, så kan du förklara det själv.',
       hwHook: N.t + ', jag kör fast på uppgiften. Var börjar man ens?', hwHookT: 'Då knäcker vi metoden tillsammans.',
       stakes: () => 'Varför spelar ' + term + ' ens roll?', loop: 'Kör!',
-      ask: [t => t ? 'Så vad är ' + t + '?' : 'Så vad betyder det?', () => 'Okej, och sen då?', () => 'Vänta, vad betyder det?', () => 'Hur funkar det då?'],
+      ask: [t => t ? (who(t) ? 'Så vem ' + be + ' ' + t + '?' : 'Så vad är ' + t + '?') : 'Så vad betyder det?', () => 'Okej, och sen då?', () => 'Vänta, vad betyder det?', () => 'Hur funkar det då?'],
       askMore: ['Och vad kommer sen?', 'Fortsätt, jag hänger med.', 'Berätta mer.', 'Okej, vad händer sen?'],
       react: ['Aha, det låter logiskt.', 'Okej, jag fattar.', 'Oj, det visste jag inte.', 'Smart.', 'Det är faktiskt rätt coolt.'],
       hookWholeT: 'Vi går igenom det tillsammans, steg för steg.',
+      explain: [t => 'Vänta, vad betyder ' + t + ' egentligen?', t => 'Och ' + t + '? Vad är det, exakt?', t => 'Vänta lite, vad är ' + t + ' med enkla ord?', t => 'Förlåt, vad var ' + t + ' nu igen?'],
       between: ['Jaha.', 'Okej…', 'Japp.'],
       predictS: 'Hmm... ge mig en sekund.', exampleS: 'Kan du visa ett exempel?',
       recapS: 'Jag sammanfattar: ', recapT: 'Precis. Du har fattat det.', questionS: 'Lätt! Tror jag…',
       recapCut: /^(?:snabb sammanfattning)[.:]\s*/i
     } : {
-      hook: () => N.t + ', what ' + c.isAre(term) + ' ' + c.withA(term) + ', really?', hookT: "Give me one minute, and you'll explain it yourself.",
+      hook: () => who(term) ? N.t + ', who ' + be + ' ' + term + ', really?' : N.t + ', what ' + c.isAre(term) + ' ' + c.withA(term) + ', really?', hookT: "Give me one minute, and you'll explain it yourself.",
       hwHook: N.t + ", I'm stuck on this task. Where do I even start?", hwHookT: "Then let's crack the method together.",
       stakes: () => (c.isAre(term) === 'are' ? 'Why do ' : 'Why does ') + c.withA(term) + ' even matter?', loop: 'Deal.',
-      ask: [t => t ? 'So what ' + c.isAre(t) + ' ' + c.withA(t) + '?' : 'So what does that mean?', () => 'Okay, and then?', () => 'Wait, what does that mean?', () => 'How does that work?'],
+      ask: [t => t ? (who(t) ? 'So who ' + be + ' ' + t + '?' : 'So what ' + c.isAre(t) + ' ' + c.withA(t) + '?') : 'So what does that mean?', () => 'Okay, and then?', () => 'Wait, what does that mean?', () => 'How does that work?'],
       askMore: ['And what comes next?', "Go on, I'm listening.", 'Tell me more.', 'Okay, what happens then?'],
       react: ['Oh, that actually makes sense.', 'Okay, got it.', "Huh, I didn't know that.", 'Clever.', "That's actually pretty cool."],
       hookWholeT: "Let's go through it together, step by step.",
+      explain: [t => 'Wait, what does ' + t + ' actually mean?', t => 'And ' + t + '? What ' + (c.isAre(t) === 'are' ? 'are those' : 'is that') + ', exactly?',
+        t => 'Hold on, what ' + c.isAre(t) + ' ' + c.withA(t) + ', in plain words?', t => 'Sorry, what ' + (c.isAre(t) === 'are' ? 'were' : 'was') + ' ' + t + ' again?'],
       between: ['I see.', 'Okay…', 'Right.'],
       predictS: 'Hmm... give me a second.', exampleS: 'Can you show me an example?',
       recapS: 'Let me sum it up: ', recapT: "Exactly. You've got it.", questionS: 'Easy! I think…',
@@ -357,6 +371,12 @@
       for (let i = 1; i < parts.length; i++) { acc += parts[i - 1].length + 1; const d = Math.abs(acc - total / 2); if (d < bestD) { bestD = d; best = i; } }
       return [...say(parts.slice(0, best).join(' ')), { who: 's', text: L.between[k % L.between.length] }, ...say(parts.slice(best).join(' '))];
     };
+    // a word the text uses without explaining it (explanations from Wikipedia, see write()): the student asks, the teacher
+    // answers plainly, after the text's own words
+    const named1 = t => c.named && c.named(String(t).split(/\s/)[0]) ? t : lcFirst(t);
+    let ne = 0;
+    const explainLines = sc => (sc.explain || []).flatMap(e => [{ who: 's', text: who(e.term) ? (sv ? 'Vänta, vem ' + be + ' ' + e.term + ' egentligen?' : 'Wait, who ' + be + ' ' + e.term + ', exactly?') : L.explain[ne++ % L.explain.length](named1(e.term)) },
+      ...splitLine(e.text, 220).map(text => ({ who: 't', text }))]);
     let nc = 0;
     scenes.forEach((sc, i) => {
       const n = sc.narration, lines = [];
@@ -371,12 +391,12 @@
         const head = sc.screen && sc.screen.title && !/[=^]/.test(sc.screen.title) && sc.screen.title.split(/\s+/).length <= 4 ? sc.screen.title : '';
         const t = card ? said(card) : !c.whole && head ? said(head) : '';
         const q = c.whole && !card && nc % L.ask.length === 0 ? L.askMore[(nc / L.ask.length | 0) % L.askMore.length] : L.ask[nc % L.ask.length](nc % L.ask.length === 0 || card ? t : '');
-        lines.push({ who: 's', text: card ? L.ask[0](t) : q }, ...teach(n, i));
+        lines.push({ who: 's', text: card ? L.ask[0](t) : q }, ...teach(n, i), ...explainLines(sc));
         if (nc % 2 === 1) lines.push({ who: 's', text: L.react[(nc >> 1) % L.react.length] });
         nc++;
       }
       else if (sc.type === 'predict') { lines.push({ who: 't', text: N.s + ', ' + lcFirst(n) }, { who: 's', text: L.predictS }); }
-      else if (sc.type === 'example') { lines.push({ who: 's', text: L.exampleS }, ...teach(n, i)); }
+      else if (sc.type === 'example') { lines.push({ who: 's', text: L.exampleS }, ...teach(n, i), ...explainLines(sc)); }
       else if (sc.type === 'recap') {
         // a long sum-up is said in a few lines, each ending at a full stop (never cut in the middle of a sentence)
         const parts = [];
@@ -541,7 +561,8 @@
       terms.push(t);
     }
     let topic = terms[0] ? terms[0].disp : (sv ? 'det här ämnet' : 'this topic');
-    const lowerFirst = t => /^\p{Lu}\p{Ll}+(?:\s|$)/u.test(t) && !/^(?:I|[A-ZÅÄÖ]{2,})\b/.test(t) && words(t).length > 1 && !named(t.split(/\s/)[0]) ? t.charAt(0).toLowerCase() + t.slice(1) : t;
+    const lowerFirst = t => !sv && /^(?:The|A|An)\s+\p{Lu}/u.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) :   // "what is the French Revolution"
+      /^\p{Lu}\p{Ll}+(?:\s|$)/u.test(t) && !/^(?:I|[A-ZÅÄÖ]{2,})\b/.test(t) && words(t).length > 1 && !named(t.split(/\s/)[0]) ? t.charAt(0).toLowerCase() + t.slice(1) : t;
     let subject = '';
     if (heading) { subject = lowerFirst(heading.replace(/[.:]+$/, '')); if (/^\p{Lu}\p{Ll}+$/u.test(subject) && new RegExp('(?:^|[^\\p{L}])' + subject.toLowerCase() + '(?![\\p{L}])', 'u').test(String(text).slice(subject.length))) subject = subject.toLowerCase(); }
     else if (terms[0] && subj0 && wc(subj0) >= 2 && (' ' + subj0Key + ' ').includes(' ' + terms[0].key + ' ')) {
@@ -549,6 +570,17 @@
       subject = det + subj0;
     }
     if (subject) topic = subject;
+    /* a person as the topic ("Napoleon Bonaparte", "Gustav Vasa"): every word a name, the text says "he" or "she" about
+       them, and the topic is no war, union or river. Asked about with "who" ("Who was Gustav Vasa, really?", not "What
+       is…"), and a sentence that begins "He was born…" right after one about them is said with their name. */
+    const NOT_PERSON = sv ? /(?:unionen|riket|kriget|krigen|freden|revolutionen|staden|landet|ön|öarna|sjön|floden|berget|bergen|kyrkan|partiet|bolaget|perioden|tiden|eran|dynastin|reformationen|upplysningen|pesten)$/i
+      : /\b(?:revolution|wars?|empire|union|republic|kingdom|treaty|act|river|mountains?|sea|ocean|islands?|church|party|company|age|period|era|dynasty|movement|league|council|states?|city|bay|lake|desert|plan|deal|crisis|wall|canal|bridge|tower|palace|castle|cathedral|museum|university|school|code|laws?|theory|effect|cycle|system|model|process|principle|equation|reaction|road|trade|plague|famine|rebellion|uprising|reformation|renaissance|enlightenment|games|cup|prize|award)$/i;
+    const nameWords = String(topic || '').replace(/^(?:the|den|det)\s+/i, '').trim();
+    const personName = nameWords && nameWords.split(/\s+/).length <= 4 && nameWords.split(/\s+/).every(w => /^\p{Lu}/u.test(w) || /^(?:von|van|der|de|la|af|da|di|of|bin|ibn|al)$/i.test(w)) &&
+      !NOT_PERSON.test(nameWords) && (String(text).match(sv ? /(?:^|[^\p{L}])(?:han|hon|hans|hennes|honom)(?![\p{L}])/giu : /\b(?:he|she|his|her|him)\b/gi) || []).length >= 2 &&
+      String(text).includes(nameWords) ? nameWords : '';
+    const past = sv ? /(?:^|[^\p{L}])(?:var|blev|föddes|dog|levde)(?![\p{L}])/iu.test(text) : /\b(?:was|were|became|died)\b/i.test(text);
+    const isPerson = t => !!personName && String(t || '').replace(/^(?:the|den|det)\s+/i, '').trim() === personName;
     if (homework) { const mi = terms.findIndex(t => /\b(?:theorem|law|rule|formula|principle|equation|method|sats|satsen|lag|lagen|regel|regeln|formel|formeln)\b/i.test(t.disp)); if (mi > 0) { const [m] = terms.splice(mi, 1); m.strong = true; terms.unshift(m); } }
     const strong = terms.filter(t => t.strong);       // weaker terms only serve as wrong answers in the quiz
     const termOf = s => { const ws = words(s).map(stem).join(' '); return strong.find(t => (' ' + ws + ' ').includes(' ' + t.key + ' ')); };
@@ -585,7 +617,19 @@
       return endDot(cutWords(t, maxW));
     };
     // a sentence that leans on the one before is read together with it
-    const sayOf = (si, maxW, readBefore) => (leans(sents[si]) && si > 0 && !readBefore.includes(si - 1) ? speakable(sents[si - 1], Math.round(maxW * 0.7)) + ' ' : '') + speakable(sents[si], maxW);
+    // "He was born in Corsica" after "Napoleon Bonaparte was a French military leader": said with the name, not after
+    // the sentence before it again (only when the sentence before is about the person, so "he" is really them)
+    const PRON1 = sv ? /^(?:han|hon)(?=\s)/i : /^(?:he|she)(?=\s)/i, POSS1 = sv ? /^(?:hans|hennes)(?=\s)/i : /^(?:his|her)(?=\s)/i;
+    // the sentences before, back to the last one not begun with "he": is it about the person? ("His brother Joseph became
+    // king" is about Joseph, so a "He ruled Spain" after it keeps its "He")
+    const aboutPerson = si => { for (let j = si - 1; j >= 0 && j >= si - 3; j--) { const t = String(sents[j]).trim(); if (PRON1.test(t)) continue; return t.startsWith(personName) || t.startsWith(personName.split(/\s+/).pop() + ' '); } return false; };
+    const withName = (si, maxW) => {
+      const t = String(sents[si]).trim();
+      if (!personName || si === 0 || !(PRON1.test(t) || POSS1.test(t)) || !aboutPerson(si)) return '';
+      const poss = sv ? (/s$/i.test(personName) ? personName : personName + 's') : personName + "'s";
+      return speakable(PRON1.test(t) ? t.replace(PRON1, personName) : t.replace(POSS1, poss), maxW);
+    };
+    const sayOf = (si, maxW, readBefore) => withName(si, maxW) || (leans(sents[si]) && si > 0 && !readBefore.includes(si - 1) ? speakable(sents[si - 1], Math.round(maxW * 0.7)) + ' ' : '') + speakable(sents[si], maxW);
     // the gist of a sentence for the recap: its main clause, at most 14 words
     const gist = s => {
       let t = speakable(String(s).replace(SEQ, ''), 60).replace(/[.!?]+$/, '');
@@ -673,6 +717,25 @@
       hwRecallA: 'I write down what is given and what is asked, pick the rule, work step by step and check the answer.',
       given: 'Given', asked: 'Asked', steps: 'Steps', recapTitle: 'Recap', exampleTitle: 'Example'
     };
+    if (personName) {                                            // a person: "who", in the text's own tense
+      const be = sv ? (past ? 'var' : 'är') : (past ? 'was' : 'is'), O = Object.assign({}, T);
+      T.predictNext = t => sv ? 'Pausa och gissa: vad tror du att ' + t + ' gjorde sedan?' : 'Pause and guess: what do you think ' + t + ' did next?';
+      Object.assign(T, sv ? {
+        hookQ: t => isPerson(t) ? 'Vem ' + be + ' egentligen ' + t + '?' : O.hookQ(t), hookBig: t => isPerson(t) ? shortPhrase('Vem ' + be + ' ' + t, 39) + '?' : O.hookBig(t),
+        hookSay: t => isPerson(t) ? 'Vet du vem ' + t + ' egentligen ' + be + '? Om en minut gör du det.' : O.hookSay(t),
+        hookWhole: t => isPerson(t) ? 'Vet du vem ' + t + ' egentligen ' + be + '? Vi går igenom det tillsammans, steg för steg.' : O.hookWhole(t),
+        stakes: t => isPerson(t) ? 'Vet du vem ' + t + ' ' + be + ' blir resten av ämnet mycket lättare.' : O.stakes(t),
+        question: t => isPerson(t) ? 'Kan du nu förklara vem ' + t + ' ' + be + '?' : O.question(t),
+        recallQ: t => isPerson(t) ? 'Förklara med egna ord vem ' + t + ' ' + be + '.' : O.recallQ(t)
+      } : {
+        hookQ: t => isPerson(t) ? 'Who ' + be + ' ' + t + ', really?' : O.hookQ(t), hookBig: t => isPerson(t) ? shortPhrase('Who ' + be + ' ' + t, 39) + '?' : O.hookBig(t),
+        hookSay: t => isPerson(t) ? 'Do you actually know who ' + t + ' ' + be + '? In a minute, you will.' : O.hookSay(t),
+        hookWhole: t => isPerson(t) ? 'Do you actually know who ' + t + ' ' + be + "? Let's go through it together, step by step." : O.hookWhole(t),
+        stakes: t => isPerson(t) ? 'Once you know who ' + t + ' ' + be + ', the rest of this topic gets much easier.' : O.stakes(t),
+        question: t => isPerson(t) ? 'So, can you explain who ' + t + ' ' + be + '?' : O.question(t),
+        recallQ: t => isPerson(t) ? 'In your own words, explain who ' + t + ' ' + be + '.' : O.recallQ(t)
+      });
+    }
     const tName = t => (t && t.disp) || topic;
     const lowName = tName;
     const POSES_CONCEPT = ['point', 'idle', 'point', 'happy', 'point', 'idle'];
@@ -854,7 +917,7 @@
             const nxt = sents[concepts[k + 1]] || '', dm = nxt.match(DEF), dk = dm ? words(dm[1]).filter(w => !STOP.has(w)).map(stem).join(' ') : '';
             const dt = dk && terms.find(u => u.key === dk);
             const nt = dt ? null : termOf(nxt), link = nt && nt.key !== (terms[0] && terms[0].key) ? lowName(nt) : '';
-            scenes.push({ type: 'predict', pose: 'thinking', narration: dt ? T.predict(lowName(dt)) : link ? T.predictLink(link, hookTerm) : T.predict(''), screen: { big: sv ? 'Pausa och gissa' : 'Pause and guess' } });
+            scenes.push({ type: 'predict', pose: 'thinking', narration: dt ? T.predict(lowName(dt)) : personName && past && isPerson(hookTerm) ? T.predictNext(personName) : link ? T.predictLink(link, hookTerm) : T.predict(''), screen: { big: sv ? 'Pausa och gissa' : 'Pause and guess' } });
           }
         });
         if (!scenes.some(s => s.type === 'predict')) scenes.push({ type: 'predict', pose: 'thinking', narration: T.predict(''), screen: { big: sv ? 'Pausa och gissa' : 'Pause and guess' } });
@@ -867,7 +930,11 @@
       }
       const rec = strong.concat(terms.filter(t => !t.strong)).slice(0, 3).map(t => shortPhrase(tName(t), 30));
       const facts = []; let fw = 0;
-      for (const i of recapIdx) { if (leans(sents[i]) || findFormula(sents[i])) continue; const g = gist(sents[i]); if (!g || fw + wc(g) > 42) continue; facts.push(g); fw += wc(g); if (facts.length === 3) break; }
+      for (const i of recapIdx) {
+        const own = withName(i, 60);                               // "He was born in Corsica" about the person: with their name
+        if ((leans(sents[i]) && !own) || findFormula(sents[i])) continue;
+        const g = gist(own || sents[i]); if (!g || fw + wc(g) > 42) continue; facts.push(g); fw += wc(g); if (facts.length === 3) break;
+      }
       scenes.push({ type: 'recap', pose: 'point', narration: facts.length >= 2 ? T.recapFacts(facts) : T.recapSay(...rec), screen: { title: T.recapTitle, items: rec.map(r => '*' + r + '*') } });
       const bigQ = shortPhrase(T.hookQ(hookTerm), 40) + '?';
       scenes.push({ type: 'question', pose: 'confused', narration: T.question(hookTerm), screen: { big: bigQ } });
@@ -905,10 +972,42 @@
       const nextTerm = terms.find(t => !used.has(t.key) && t !== terms[0]) || terms[1];
       if (nextTerm) deeper = { label: shortPhrase(T.deeper(tName(nextTerm)), 40), focus: T.focus(lowName(nextTerm)) };
     }
+    /* explanations from Wikipedia (engine/explain.js, looked up by the page before writing): a word the text uses without
+       explaining it gets the plain first sentences of its article, said after the text's own words in the scene that
+       first talks about it; the topic, when no scene names it, in the first one. At most four a video and two a scene;
+       a word the text explains itself (or whose explanation it already says) gets nothing more. */
+    const wiki = [];
+    const exp = Array.isArray(opts.explain) ? opts.explain.filter(it => it && typeof it.term === 'string' && typeof it.page === 'string' && typeof it.text === 'string' && it.text.trim()) : [];
+    if (exp.length) {
+      const X = explainNet(), lg = sv ? 'sv' : 'en';
+      const SUF = sv ? '(?:en|et|n|t|na|erna|arna|orna|er|ar|or|s)?' : "(?:s|es|'s|’s)?";
+      const bare = w => String(w).replace(/\s*\([^)]*\)/g, '').trim();
+      const re = w => new RegExp('(?:^|[^\\p{L}\\p{N}])' + bare(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + SUF + '(?![\\p{L}\\p{N}])', 'iu');
+      const flat = t => String(t).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+      const all = flat(text);
+      const room = s => (s.type === 'concept' || s.type === 'example') && (s.explain || []).length < 2;
+      for (const it of exp) {
+        if (wiki.length >= 4) break;
+        if (X && X.defines && (X.defines(text, it.term, lg) || X.defines(text, bare(it.page), lg))) continue;
+        if (all.includes(flat(it.text).slice(0, 80))) continue;
+        const ns = [it.term, it.page].filter(w => bare(w));
+        let sc = null, word = '';
+        for (const s of scenes) { if (!room(s)) continue; const w = ns.find(n => re(n).test(s.narration)); if (w) { sc = s; word = w; break; } }
+        if (!sc && it.kind === 'topic') { sc = scenes.find(room) || null; word = it.page; }     // the article's name: "force", not "forces and motion"
+        if (!sc) continue;
+        (sc.explain = sc.explain || []).push({ term: bare(word), text: it.text.replace(/\s+/g, ' ').trim() });
+        wiki.push({ page: it.page, site: it.site });
+      }
+    }
     const net = spokenNet();                                       // nothing the voice can't read, in any line
-    if (net && net.spoken) scenes.forEach(s => { s.narration = net.spoken(s.narration, sv ? 'sv' : 'en'); });
-    if (opts.duo) talkItThrough(scenes, { sv, homework, whole, term: duoTerm, isAre, withA, names: opts.duo, named });
-    return { title: title || cap1(topic), language: sv ? 'sv' : 'en', scenes: whole ? scenes : scenes.slice(0, 14), quiz: quiz.slice(0, 3), deeper, writer: 'built-in' };
+    if (net && net.spoken) scenes.forEach(s => { s.narration = net.spoken(s.narration, sv ? 'sv' : 'en'); (s.explain || []).forEach(e => { e.text = net.spoken(e.text, sv ? 'sv' : 'en'); }); });
+    // one voice: "Put simply, friction is…" after the scene's own words
+    if (!opts.duo) scenes.forEach(s => { (s.explain || []).forEach(e => { s.narration += ' ' + (sv ? 'Enkelt uttryckt: ' : 'Put simply, ') + (named(e.text.split(/\s/)[0]) ? e.text : lcFirst(e.text)); }); });
+    if (opts.duo) talkItThrough(scenes, { sv, homework, whole, term: duoTerm, isAre, withA, names: opts.duo, named, person: personName, past });
+    scenes.forEach(s => { delete s.explain; });
+    const lec = { title: title || cap1(topic), language: sv ? 'sv' : 'en', scenes: whole ? scenes : scenes.slice(0, 14), quiz: quiz.slice(0, 3), deeper, writer: 'built-in' };
+    if (wiki.length) lec.wiki = wiki;                              // the articles it used, credited in the video
+    return lec;
   }
 
   /** 'sv' or 'en': the language the text is mostly written in (the same test the writer uses). */

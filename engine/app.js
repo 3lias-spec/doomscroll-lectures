@@ -387,6 +387,30 @@
     return { pcm: (a === 0 && z === pcm.length) ? pcm : pcm.slice(a, z), cut: a };
   }
   const trimQuiet = (pcm, keep) => trimInfo(pcm, keep).pcm;
+  /* The voice copier (cloned voices) hears at most 10 seconds of speech at a time and drops the rest, so a long sentence
+     in a cloned voice used to stop mid-way ("...in every country of"). Longer speech is cut first, at the longest pause
+     between two words that leaves a piece of 3 to CLONE_MAX seconds (a full stop or a comma where there is one), or,
+     without word timings, at the quietest moment; each piece is converted on its own. */
+  const CLONE_MAX = 9;
+  function quietAt(pcm, from, to) {                  // the middle of the quietest 30 ms between two sample positions
+    const win = Math.round(SR * 0.03), hop = win >> 1; let best = to, low = Infinity;
+    for (let i = Math.max(0, from); i + win <= Math.min(pcm.length, to); i += hop) { let e = 0; for (let j = i; j < i + win; j++) e += pcm[j] * pcm[j]; if (e < low) { low = e; best = i + hop; } }
+    return best;
+  }
+  function cloneCuts(pcm, words) {                   // -> [{ at: sample position, gap: seconds of pause there }]
+    const total = pcm.length / SR, out = []; let start = 0;
+    while (total - start > CLONE_MAX) {
+      let best = null;
+      if (words) for (let i = 0; i + 1 < words.length; i++) {
+        const e = words[i].e, s2 = words[i + 1].s, mid = (e + s2) / 2, gap = Math.max(0, s2 - e);
+        if (!(mid > start + 3 && mid <= start + CLONE_MAX)) continue;
+        if (!best || gap > best.gap + 1e-3 || (Math.abs(gap - best.gap) <= 1e-3 && mid > best.mid)) best = { mid, gap };
+      }
+      const at = best ? best.mid : quietAt(pcm, Math.round((start + CLONE_MAX - 2.5) * SR), Math.round((start + CLONE_MAX) * SR)) / SR;
+      out.push({ at: Math.round(at * SR), gap: best ? best.gap : 0 }); start = at;
+    }
+    return out;
+  }
   /** phonemes -> { pcm, at }. at[i] = when the sound of phoneme character i starts, in seconds from the start of pcm, and
       at[length] = where the speech ends. It comes from the model's own duration of every sound (600 samples a frame), so
       captions can follow the voice exactly. at is null when the worker can't give durations (an older cached worker). */
@@ -438,11 +462,21 @@
         const ww = st.g2p.words ? st.g2p.words(c) : { ph: st.g2p.phonemize(c), words: [] };
         let { pcm, at } = await kokoroPcm(ww.ph, preset, speed, st0, front); step();
         if (dead(st0)) throw new Error('cancelled');
-        if (cloneV) {             // the copied voice keeps the timing of the speech it was made from
-          const r = await vcPool.submit(w => { if (dead(st0)) throw new Error('cancelled'); return w.call({ type: 'convert', audio: pcm, voice: cloneV }); }, front, st0.sc, { gpu: true, size: pcm.length / SR });
-          const t2 = trimInfo(r.pcm), k = r.pcm.length / Math.max(1, pcm.length), lenS = t2.pcm.length / SR;
-          if (at) at = at.map(x => Math.min(lenS, Math.max(0, x * k - t2.cut / SR)));
-          pcm = t2.pcm; step();
+        if (cloneV) {             // the copied voice keeps the timing of the speech it was made from, piece by piece (cloneCuts)
+          const cuts = cloneCuts(pcm, at ? ww.words.map(w => ({ s: at[w.a], e: at[w.b] })) : null), bounds = [0, ...cuts.map(c => c.at), pcm.length];
+          const conv = await Promise.all(bounds.slice(1).map((b, i) => vcPool.submit(w => { if (dead(st0)) throw new Error('cancelled'); return w.call({ type: 'convert', audio: pcm.slice(bounds[i], b), voice: cloneV }); }, front, st0.sc, { gpu: true, size: (b - bounds[i]) / SR })));
+          if (dead(st0)) throw new Error('cancelled');
+          // joined again without the quiet the copier adds around each piece, keeping the pause that was at each cut
+          let len = 0;
+          const segs = conv.map((r, i) => {
+            const t2 = trimInfo(r.pcm), g = { pcm: t2.pcm, cut: t2.cut / SR, k: r.pcm.length / Math.max(1, bounds[i + 1] - bounds[i]), a: bounds[i] / SR, b: bounds[i + 1] / SR, off: len };
+            len += t2.pcm.length + (i < cuts.length ? Math.round(Math.min(0.5, Math.max(0, cuts[i].gap - 0.1)) * SR) : 0);
+            return g;
+          });
+          const joined = new Float32Array(len); segs.forEach(g => joined.set(g.pcm, g.off));
+          const place = x => { const g = segs.find(q => x < q.b) || segs[segs.length - 1]; return Math.min((g.off + g.pcm.length) / SR, g.off / SR + Math.max(0, (x - g.a) * g.k - g.cut)); };
+          if (at) at = at.map(place);
+          pcm = joined; step();
         }
         return { pcm, words: at ? ww.words.map(w => ({ w: w.w, s: at[w.a], e: at[w.b] })) : null };
       }));
@@ -822,7 +856,7 @@
   function complete(lec, cfg) {
     const mcq = lec.quiz.filter(q => q.kind === 'mcq').slice(0, 2), recall = lec.quiz.filter(q => q.kind === 'recall').slice(0, 1);
     if (!lec.title || mcq.length < 2 || !recall.length || !lec.deeper) {
-      const b = self.DSLWriter.write(isWhole(cfg) ? wholeSource(cfg.source) : fitted(cfg.source, 'builtin'), cfg.opts || {});
+      const b = self.DSLWriter.write(isWhole(cfg) ? wholeSource(cfg.source) : fitted(cfg.source, 'builtin'), noExplain(cfg.opts));
       if (!lec.title) lec.title = b.title;
       for (const q of b.quiz) { if (q.kind === 'mcq' && mcq.length < 2) mcq.push(q); else if (q.kind === 'recall' && !recall.length) recall.push(q); }
       if (!lec.deeper) lec.deeper = b.deeper || null;
@@ -832,6 +866,13 @@
   }
   // a piece of a whole-text video can be short (two scenes); a whole script needs five
   const enough = (P, lec, cfg) => P.usable(lec, cfg.piece ? 2 : 5);
+  /* an answer that ran out at the writer's length limit stops in the middle of a sentence ("...to find the one net"): its
+     last line goes back to its last whole sentence, and in a whole-text video the safety net then reads the rest of the
+     text as written (engine/aiprompt.js dropUnfinished) */
+  const finished = (P, r, lang, duo) => { const lec = P.parse(r.text, true, lang, duo); return r.finish === 'length' && P.dropUnfinished ? P.dropUnfinished(lec) : lec; };
+  // the Wikipedia articles an AI writer had as its reference (engine/explain.js), credited in the video
+  const credited = (lec, opts) => { const x = Array.isArray(opts && opts.explain) ? opts.explain : []; if (x.length) lec.wiki = x.map(it => ({ page: it.page, site: it.site })); return lec; };
+  const noExplain = o => Object.assign({}, o || {}, { explain: null });
   /* The on-device AI writer (engine/aiwriter.js, engine/ai-worker.js): an open model on the viewer's graphics card. It
      answers in a simple line format (engine/aiprompt.js); every finished scene is handed over at once, so the voices
      start while it is still writing. */
@@ -842,9 +883,9 @@
       const lec = P.parse(text, false, cfg.lang, opts.duo);
       if (lec.scenes.length !== shown) { shown = lec.scenes.length; showScenes(cfg, lec, job); }
     }, m => emit('llm:status', { job, text: cfg.piece ? cfg.piece + ' ' + m : m }), signal);
-    const lec = P.parse(r.text, true, cfg.lang, opts.duo);
+    const lec = finished(P, r, cfg.lang, opts.duo);
     if (!enough(P, lec, cfg)) throw new Error('The AI writer\'s script came out too short.');
-    if (!cfg.piece) complete(lec, cfg); lec.writer = 'ai';
+    if (!cfg.piece) complete(lec, cfg); lec.writer = 'ai'; credited(lec, opts);
     lec.stats = { tokens: r.tokens, seconds: Math.round(r.seconds) };
     return lec;
   }
@@ -872,10 +913,10 @@
           const lec = P.parse(text, false, cfg.lang, opts.duo);
           if (lec.scenes.length !== shown) { shown = lec.scenes.length; showScenes(cfg, lec, job); }
         } });
-        const lec = P.parse(r.text, true, cfg.lang, opts.duo);
+        const lec = finished(P, r, cfg.lang, opts.duo);
         if (!enough(P, lec, cfg) && r.finish === 'length' && !effort) { effort = 'low'; continue; }   // careful reasoning used up the room: once more, quicker
         if (!enough(P, lec, cfg)) throw new Error('Groq\'s script came out too short.');
-        if (!cfg.piece) complete(lec, cfg); lec.writer = 'groq';
+        if (!cfg.piece) complete(lec, cfg); lec.writer = 'groq'; credited(lec, opts);
         lec.stats = { tokens: r.tokens, seconds: Math.round(r.seconds), model: r.model };
         return lec;
       } catch (e) {
@@ -907,10 +948,10 @@
           const lec = P.parse(text, false, cfg.lang, opts.duo);
           if (lec.scenes.length !== shown) { shown = lec.scenes.length; showScenes(cfg, lec, job); }
         } });
-        const lec = P.parse(r.text, true, cfg.lang, opts.duo);
+        const lec = finished(P, r, cfg.lang, opts.duo);
         if (!enough(P, lec, cfg)) throw new Error('OpenRouter\'s script came out too short.');
         orModel = O.modelName(r.model);
-        lec.writer = 'openrouter';
+        lec.writer = 'openrouter'; credited(lec, opts);
         return cfg.piece ? lec : complete(lec, cfg);
       } catch (e) {
         if (e && e.code === 'model' && !fresh) { fresh = true; continue; }
@@ -940,7 +981,7 @@
         if (gp && gp.missed) {
           for (const r of gp.runs.slice().reverse()) {
             let add = [];
-            try { add = self.DSLWriter.write((r.head ? '## ' + r.head + '\n\n' : '') + r.text, Object.assign({}, cfg.opts || {}, { whole: true, len: 'whole' })).scenes.filter(x => x.type === 'concept' || x.type === 'example'); } catch (e) { add = []; }
+            try { add = self.DSLWriter.write((r.head ? '## ' + r.head + '\n\n' : '') + r.text, Object.assign(noExplain(cfg.opts), { whole: true, len: 'whole' })).scenes.filter(x => x.type === 'concept' || x.type === 'example'); } catch (e) { add = []; }
             lec.scenes.splice(r.after + 1, 0, ...add);
           }
           filled += gp.missed;
@@ -960,6 +1001,7 @@
       b.writer = 'built-in'; parts.push(b);
     }
     const lec = P.merge(parts);
+    const wk = new Map(); parts.forEach(x => (x.wiki || []).forEach(w => wk.set(w.site + ':' + w.page, w))); if (wk.size) lec.wiki = [...wk.values()];
     complete(lec, cfg);
     if (stats.tokens) lec.stats = stats;
     lec.byWriter = parts.map(x => x.writer);                             // who wrote each part (not kept with the video)

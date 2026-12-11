@@ -4,13 +4,13 @@ Paste a textbook passage or your homework and get a TikTok-style explainer video
 
 **Open the app: https://3lias-spec.github.io/doomscroll-lectures/**
 
-It's free and needs no account. Everything runs in your browser, apart from real voices: the words of the lectures you voice with them go to Speechify through the app's voice server (see below). Nothing else you paste, upload or record is sent anywhere, unless you sign in to OpenRouter or connect Groq to write your scripts, or connect your own ElevenLabs account. Then the text goes to that service. For the pictures in history videos, only the names looked up (like "Storming of the Bastille") go to Wikipedia.
+It's free and needs no account. Everything runs in your browser, apart from real voices: the words of the lectures you voice with them go to Speechify through the app's voice server (see below). Nothing else you paste, upload or record is sent anywhere, unless you sign in to OpenRouter or connect Groq to write your scripts, or connect your own ElevenLabs account. Then the text goes to that service. For the explanations from Wikipedia and the pictures in history videos, only the names looked up (like "Friction" or "Storming of the Bastille") go to Wikipedia.
 
 ## Use it on your own computer
 1. Click **Code → Download ZIP** at the top of this page and unzip it.
 2. Double-click `index.html`.
 
-It works offline after that (except OpenRouter, Groq, real voices and finding pictures for a new history video, which are online).
+It works offline after that (except OpenRouter, Groq, real voices, explanations from Wikipedia and finding pictures for a new history video, which are online).
 
 ## What you need
 - A recent Chrome or Edge on a computer. Firefox, Safari and phones haven't been tested.
@@ -34,6 +34,14 @@ Without one, the app's built-in writer builds the script from your own sentences
   - **Removing it:** Settings → Script writer → *Remove the AI writer* deletes the download.
 
 When several are set up, the first one in the list writes. If it can't (no internet, the free limit is used up), the next one takes over, and the app says why.
+
+## Explanations from your text and Wikipedia
+Your text stays what the video teaches. Before a script is written, the app looks up your text's topic and section headings on Wikipedia (Simple English Wikipedia first for an English text, Swedish Wikipedia for a Swedish one) and keeps the first sentences of the articles that are really about the same thing:
+- **The AI writers** get them as a reference, to explain your text's words and ideas more clearly and correctly. They're told to follow your text where the two differ and never to add a topic your text doesn't have.
+- **The built-in writer** uses them for the words your text uses without explaining: Momo asks what a word means, and Yuki answers in plain words.
+- **Credit:** Wikipedia's text is under CC BY-SA 4.0. A video that uses it lists the articles under the player and ends with "Explanations: Wikipedia (CC BY-SA 4.0)", and its video file names each article with its address and the licence.
+- **Privacy:** only the names looked up (like "Friction") go to Wikipedia, never your text, and each name is looked up once a month at most.
+- **Turning it off:** Settings → Explanations.
 
 ## Real pictures in history videos
 In a history video (or one about real places or art), a few scenes show the real picture of what they're about: a painting of the storming of the Bastille, a map of a battle, a treaty, a portrait of Napoleon. The picture fills the board with a slow documentary zoom, with the scene's heading as its caption and its credit underneath.

@@ -4,7 +4,7 @@ Doomscroll Lectures (stand-alone website)
 This folder is the whole app. It runs in the browser and needs no server code: voices, cloned voices, background
 removal and video export all run on the visitor's own device. Scripts too, unless you sign in to OpenRouter or connect
 Groq, and voices too, apart from real voices (see below). Pictures for history videos come from Wikipedia's picture
-library (see below).
+library, and short explanations of the text's topic and headings from Wikipedia (see below).
 
 Put it online (free)
 - GitHub Pages: create a public repository, upload everything in this folder (keep the folders), then
@@ -37,6 +37,17 @@ Real pictures in history videos
 - To find a picture, the app sends Wikipedia only the names it looks up (like "Storming of the Bastille"), never your
   text. Pictures need the internet while a video is made; then they are kept with the video in this browser, and
   played and exported offline. Settings -> Pictures turns them off.
+
+Explanations from your text and Wikipedia
+- Your text stays what the video teaches. Before a script is written, the app looks up the text's topic and section
+  headings on Wikipedia (Simple English Wikipedia first for an English text, Swedish Wikipedia for a Swedish one) and
+  keeps the first sentences of the articles that are really about the same thing. The AI writers get them as a
+  reference, to explain more clearly and correctly; the built-in writer uses them for words the text uses without
+  explaining them (Momo asks what a word means, and Yuki answers in plain words).
+- Wikipedia's text is under CC BY-SA 4.0: a video that uses it lists the articles under the player, ends with
+  "Explanations: Wikipedia (CC BY-SA 4.0)", and its video file names each article with its address and the licence.
+- Only the names looked up (like "Friction") go to Wikipedia, never your text, and each name is looked up once a month
+  at most. Settings -> Explanations turns it off.
 
 Two characters, like the anime explainer shorts
 - By default two characters talk the topic through: Yuki, the teacher, explains, and Momo, the student, asks what you

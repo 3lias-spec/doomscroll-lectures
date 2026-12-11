@@ -19,6 +19,7 @@
   const LOAD_QUIET_MS = 5 * 60 * 1000;                // getting ready: give up after this long without any sign of life from the worker
   const WRITE_FIRST_MS = 4 * 60 * 1000;               // writing: a slow graphics card reads the whole text before the first word
   const WRITE_QUIET_MS = 90 * 1000;                   // ...after that, give up after this long without a new word
+  const WRITE_MAX = 1700;                              // the most it writes in one go (tokens)
   // the graphics-card build of the runtime ships in two files: some web hosts refuse files over 25 MB
   const ENGINE = ['vendor/ort-wasm-simd-threaded.asyncify.wasm.1', 'vendor/ort-wasm-simd-threaded.asyncify.wasm.2'];
   const NO_ROOM = 'Your browser could not store the AI writer (it needs about {GB} GB of free disk space). Free up some space and try again. In a private or incognito window, use a normal window instead.';
@@ -228,8 +229,9 @@
     }, 5000);
     if (signal) signal.addEventListener('abort', stop, { once: true });
     try {
-      const r = await call({ type: 'write', messages, max: 1700 }, d => { last = Date.now(); started = true; text += d.text; onText && onText(text); });
-      return { text, tokens: r.tokens, seconds: r.seconds };
+      const r = await call({ type: 'write', messages, max: WRITE_MAX }, d => { last = Date.now(); started = true; text += d.text; onText && onText(text); });
+      // 'length': it ran out of room (or was stopped) in the middle, so its last line may stop mid-sentence
+      return { text, tokens: r.tokens, seconds: r.seconds, finish: gaveUp || r.tokens >= WRITE_MAX - 1 ? 'length' : 'stop' };
     } finally { clearInterval(stall); if (signal) signal.removeEventListener('abort', stop); writing = false; armIdle(); }
   }
 
