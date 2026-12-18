@@ -18,7 +18,7 @@
    on its end card and in the video file. */
 (function (root) {
   'use strict';
-  const DAY = 86400000, MAX_NAMES = 6, MAX_FIRST = 300;
+  const DAY = 86400000, MAX_NAMES = 6, MAX_TERMS = 10, MAX_FIRST = 300;
   // the Wikipedias names are looked up in (as in engine/pictures.js), and Simple English Wikipedia for English texts
   const LANGS = ['en', 'sv', 'de', 'fr', 'es', 'it', 'nl', 'da', 'no', 'fi', 'pl', 'pt'];
   const SITES = ['simple'].concat(LANGS);
@@ -95,6 +95,16 @@
     const add = (raw, kind) => { const q = nameOf(raw, lang), k = q.toLowerCase(); if (!q || seen.has(k) || out.length >= MAX_NAMES) return; seen.add(k); out.push({ q, kind }); };
     if (nameOf(opts.title, lang)) add(opts.title, 'topic');
     for (const h of heads) add(h, out.length ? 'head' : 'topic');
+    // the hard words the text uses without explaining them ("centromere", "nuclear membrane"), from the built-in writer,
+    // with the forms a Swedish article is called by ("kloroplaster": "kloroplast", "cellkärnan": "cellkärna")
+    let terms = [];
+    try { terms = Array.isArray(opts.terms) ? opts.terms : root.DSLWriter && root.DSLWriter.keyTerms ? root.DSLWriter.keyTerms(text) : []; } catch (e) { terms = []; }
+    const addT = q => { const k = String(q).toLowerCase(); if (!q || seen.has(k) || out.length >= MAX_NAMES + MAX_TERMS) return; seen.add(k); out.push({ q, kind: 'term' }); };
+    terms.slice(0, 5).forEach(t => { t = String(t || '').trim(); if (!t || t.split(' ').length > 3 || (GENERIC[lang] || GENERIC.en).test(t)) return;
+      addT(t);
+      if (lang === 'sv') [t.replace(/(?:erna|arna|orna)$/, ''), t.replace(/an$/, 'a'), t.replace(/(?:en|et)$/, ''), t.replace(/(?:er|ar|or)$/, '')].filter(v => v !== t && v.length >= 4).slice(0, 2).forEach(addT);
+      else if (/[^s]s$/.test(t)) addT(t.replace(/s$/, ''));
+    });
     return out;
   }
 

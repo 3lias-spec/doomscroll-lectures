@@ -862,6 +862,15 @@
       if (!lec.deeper) lec.deeper = b.deeper || null;
     }
     lec.quiz = mcq.concat(recall); lec.language = cfg.lang;
+    // the closing question to the viewer is left open on purpose (the quiz answers it): the video says so, so it doesn't
+    // just stop on a question (test students heard that as a question nobody answers)
+    const q = lec.scenes.length && lec.scenes[lec.scenes.length - 1], sv = cfg.lang === 'sv';
+    const tail = sv ? 'Fundera på det och kolla ditt svar i quizet.' : 'Think about it, then check your answer in the quiz.';
+    if (q && q.type === 'question' && mcq.length) {
+      const ls = Array.isArray(q.lines) ? q.lines : null, last = ls && ls.length ? ls[ls.length - 1] : null;
+      if (last && /\?\s*$/.test(last.text) && last.who === 't') { ls.push({ who: 't', text: tail }); q.narration = ls.map(l => l.text).join(' '); }
+      else if (!ls && /\?\s*$/.test(String(q.narration || ''))) q.narration = String(q.narration).trim() + ' ' + tail;
+    }
     return lec;
   }
   // a piece of a whole-text video can be short (two scenes); a whole script needs five
@@ -1015,7 +1024,7 @@
     cfg.lang = self.DSLWriter.detect ? self.DSLWriter.detect(cfg.source || '') : 'en';
     aiwNote = '';
     const why = [];
-    const by = (who, name) => { lastWriter = who; aiwNote = why.length ? why.join(' ') + ' ' + name + ' wrote this one instead.' : ''; };
+    const by = (who, name) => { lastWriter = who; aiwNote = why.length ? why.join(' ') + ' ' + name + ' wrote this one instead.' : name + ' wrote this one.'; };
     if (isWhole(cfg) && cfg.writer !== 'builtin' && self.DSLAiPrompt && self.DSLAiPrompt.chunks && cfg.source) {
       // the AI writers that are set up, best first
       const ws = [];
@@ -1027,7 +1036,7 @@
         const names = { openrouter: 'OpenRouter', groq: 'Groq', ai: 'The AI writer on this computer', 'built-in': 'The built-in writer' };
         const used = lec.byWriter || [], filled = lec.filled || 0; delete lec.byWriter; delete lec.filled;
         lastWriter = lec.writer || 'built-in';
-        aiwNote = !why.length ? '' : why.join(' ') + (used.length > 1 && new Set(used).size > 1 ? ' ' + (names[used[used.length - 1]] || 'The built-in writer') + ' wrote the rest.' : ' ' + (names[lastWriter] || 'The built-in writer') + ' wrote this one instead.');
+        aiwNote = !why.length ? (used.length > 1 && new Set(used).size > 1 ? used.filter((x, i) => used.indexOf(x) === i).map(x => names[x] || 'The built-in writer').join(' and ') + ' wrote this one.' : (names[lastWriter] || 'The built-in writer') + ' wrote this one.') : why.join(' ') + (used.length > 1 && new Set(used).size > 1 ? ' ' + (names[used[used.length - 1]] || 'The built-in writer') + ' wrote the rest.' : ' ' + (names[lastWriter] || 'The built-in writer') + ' wrote this one instead.');
         if (filled) aiwNote = (aiwNote ? aiwNote + ' ' : '') + filled + (filled === 1 ? ' sentence' : ' sentences') + ' the AI left out ' + (filled === 1 ? 'is' : 'are') + ' read as written, so nothing is skipped.';
         emit('llm:delta', { job, text: JSON.stringify(lec) });
         return JSON.stringify(lec);
@@ -1139,4 +1148,29 @@
     phonemize: async t => { await ensureSpeak(); return st.g2p.phonemize(t); },
     info: () => ({ web: true, cores, ttsWorkers: gentle ? 1 : MAX_TTS, vcWorkers: gentle ? 1 : MAX_VC, gentle })
   });
+
+  /* a whole web page pasted into the homework box (a Wikipedia article, say) brings its menus, contents list, reference
+     numbers and pronunciation guides along, and its formulas can fall apart: the box gets the article's own text
+     instead, formulas included (engine/writer.js), and says so. Ordinary text is pasted as usual. */
+  function cleanOnPaste(e) {
+    const W = self.DSLWriter, cd = e.clipboardData;
+    if (!W || !W.looksLikeWebPage || !cd) return;
+    const html = cd.getData('text/html') || '', plain = cd.getData('text/plain') || '';
+    if (!W.looksLikeWebPage(html, plain)) return;
+    let fromPage = null, fromText = null;
+    try { fromPage = html ? W.cleanHtml(html) : null; } catch (er) { fromPage = null; }
+    try { fromText = W.cleanPaste(plain); } catch (er) { fromText = null; }
+    // the page's own markup is used unless it lost most of what was copied
+    const out = fromPage && (!fromText || fromPage.length >= fromText.length * 0.25) ? fromPage : fromText;
+    if (!out || out.trim().length < 40 || out === plain) return;
+    e.preventDefault();
+    const ta = e.currentTarget;
+    let done = false;
+    try { ta.focus(); done = document.execCommand('insertText', false, out); } catch (er) { done = false; }
+    if (!done) { ta.setRangeText(out, ta.selectionStart, ta.selectionEnd, 'end'); ta.dispatchEvent(new Event('input', { bubbles: true })); }
+    const note = document.getElementById('srcCount');
+    if (note) note.textContent += ' · Cleaned up the pasted web page: menus, contents list, reference numbers and pronunciation guides left out.';
+  }
+  const hookPaste = () => { const ta = document.getElementById('src'); if (ta && !ta.dataset.cleanPaste) { ta.dataset.cleanPaste = '1'; ta.addEventListener('paste', cleanOnPaste); } };
+  if (typeof document !== 'undefined') { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hookPaste); else hookPaste(); }
 })();

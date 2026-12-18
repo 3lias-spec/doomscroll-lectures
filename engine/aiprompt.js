@@ -422,8 +422,10 @@
     flush();
     return sections.filter(s => s.blocks.length || s.head);
   }
+  // a web page pasted whole is cleaned first (engine/writer.js): no menus, contents list or reference numbers
+  const cleanFirst = text => root.DSLWriter && root.DSLWriter.cleanPaste ? root.DSLWriter.cleanPaste(text) : String(text || '');
   function fit(text, budget, focus) {
-    text = tidyText(text);
+    text = tidyText(cleanFirst(text));
     budget = Math.max(800, budget || 8000);
     if (text.length <= budget) return text;
     const secs = sectionsOf(text);
@@ -522,7 +524,7 @@
 
   /* ---------- maths the voice can say ---------- */
   const SAYW = {
-    en: { eq: ' equals ', neq: ' is not equal to ', approx: ' is about ', le: ' is at most ', ge: ' is at least ', lt: ' is less than ', gt: ' is greater than ', plus: ' plus ', minus: ' minus ', pm: ' plus or minus ', times: ' times ', over: ' over ', div: ' divided by ', sq: ' squared', cube: ' cubed', pow: ' to the power of ', prime: ' prime', dprime: ' double prime', tprime: ' triple prime', root: 'the square root of ', integral: 'the integral of ', by: ' by ', to: ' gives ', inf: 'infinity', deg: ' degrees', pct: ' percent', pi: 'pi', d: 'd ', ln: 'the natural log of ', abs: 'the absolute value of ', of: ' of ', minusN: 'minus ',
+    en: { zero: 'zero', sqTime: ' squared', eq: ' equals ', neq: ' is not equal to ', approx: ' is about ', le: ' is at most ', ge: ' is at least ', lt: ' is less than ', gt: ' is greater than ', plus: ' plus ', minus: ' minus ', pm: ' plus or minus ', times: ' times ', over: ' over ', div: ' divided by ', sq: ' squared', cube: ' cubed', pow: ' to the power of ', prime: ' prime', dprime: ' double prime', tprime: ' triple prime', root: 'the square root of ', integral: 'the integral of ', by: ' by ', to: ' gives ', inf: 'infinity', deg: ' degrees', pct: ' percent', pi: 'pi', d: 'd ', ln: 'the natural log of ', abs: 'the absolute value of ', of: ' of ', minusN: 'minus ',
       two: 'two ', partial: 'partial ', sub: ' sub ', bar: ' bar', dot: ' dot', hat: ' hat', vec: 'vector ', inv: ' inverse', invFn: 'inverse ', logBase: 'log base ', limit: 'the limit as ', approaches: ' approaches ', intFrom: 'the integral from ', sumFrom: 'the sum from ', sumOf: 'the sum of ', prodOf: 'the product of ', toR: ' to ', given: ' given ',
       isIn: ' is in ', notIn: ' is not in ', union: ' union ', inter: ' intersect ', subset: ' is a subset of ', empty: 'the empty set', forall: 'for all ', exists: 'there exists ', implies: ' implies ', iff: ' if and only if ', therefore: 'therefore ', per: ' per ', square: 'square ', cubic: 'cubic ', celsius: ' Celsius', fahrenheit: ' Fahrenheit',
       sets: { 'ℝ': 'the real numbers', 'ℕ': 'the natural numbers', 'ℤ': 'the integers', 'ℚ': 'the rational numbers', 'ℂ': 'the complex numbers' }, trig: { sin: 'sine', cos: 'cos', tan: 'tan' },
@@ -530,7 +532,7 @@
         N: ['newton', 'newtons'], kN: ['kilonewton', 'kilonewtons'], J: ['joule', 'joules'], kJ: ['kilojoule', 'kilojoules'], W: ['watt', 'watts'], kW: ['kilowatt', 'kilowatts'], kWh: ['kilowatt hour', 'kilowatt hours'], V: ['volt', 'volts'], mV: ['millivolt', 'millivolts'], mA: ['milliamp', 'milliamps'], 'Ω': ['ohm', 'ohms'], Pa: ['pascal', 'pascals'], kPa: ['kilopascal', 'kilopascals'],
         Hz: ['hertz', 'hertz'], kHz: ['kilohertz', 'kilohertz'], MHz: ['megahertz', 'megahertz'], L: ['litre', 'litres'], l: ['litre', 'litres'], ml: ['millilitre', 'millilitres'], mL: ['millilitre', 'millilitres'], mol: ['mole', 'moles'], K: ['kelvin', 'kelvin'] },
       frac: { '1/2': 'one half', '1/3': 'one third', '2/3': 'two thirds', '1/4': 'one quarter', '3/4': 'three quarters', '1/5': 'one fifth', '1/6': 'one sixth', '1/8': 'one eighth', '1/10': 'one tenth' } },
-    sv: { eq: ' är lika med ', neq: ' är inte lika med ', approx: ' är ungefär ', le: ' är högst ', ge: ' är minst ', lt: ' är mindre än ', gt: ' är större än ', plus: ' plus ', minus: ' minus ', pm: ' plus minus ', times: ' gånger ', over: ' genom ', div: ' delat med ', sq: ' i kvadrat', cube: ' i kubik', pow: ' upphöjt till ', prime: ' prim', dprime: ' bis', tprime: ' trippelprim', root: 'roten ur ', integral: 'integralen av ', by: ' genom ', to: ' ger ', inf: 'oändligheten', deg: ' grader', pct: ' procent', pi: 'pi', d: 'd ', ln: 'naturliga logaritmen av ', abs: 'absolutbeloppet av ', of: ' av ', minusN: 'minus ',
+    sv: { zero: 'noll', sqTime: 'kvadrat', eq: ' är lika med ', neq: ' är inte lika med ', approx: ' är ungefär ', le: ' är högst ', ge: ' är minst ', lt: ' är mindre än ', gt: ' är större än ', plus: ' plus ', minus: ' minus ', pm: ' plus minus ', times: ' gånger ', over: ' genom ', div: ' delat med ', sq: ' i kvadrat', cube: ' i kubik', pow: ' upphöjt till ', prime: ' prim', dprime: ' bis', tprime: ' trippelprim', root: 'roten ur ', integral: 'integralen av ', by: ' genom ', to: ' ger ', inf: 'oändligheten', deg: ' grader', pct: ' procent', pi: 'pi', d: 'd ', ln: 'naturliga logaritmen av ', abs: 'absolutbeloppet av ', of: ' av ', minusN: 'minus ',
       two: 'två ', partial: 'partiell ', sub: ' index ', bar: ' streck', dot: ' prick', hat: ' hatt', vec: 'vektorn ', inv: ' invers', invFn: 'arcus', logBase: 'logaritmen med bas ', limit: 'gränsvärdet då ', approaches: ' går mot ', intFrom: 'integralen från ', sumFrom: 'summan från ', sumOf: 'summan av ', prodOf: 'produkten av ', toR: ' till ', given: ' givet ',
       isIn: ' tillhör ', notIn: ' tillhör inte ', union: ' union ', inter: ' snitt ', subset: ' är en delmängd av ', empty: 'tomma mängden', forall: 'för alla ', exists: 'det finns ', implies: ' medför ', iff: ' om och endast om ', therefore: 'alltså ', per: ' per ', square: 'kvadrat', cubic: 'kubik', celsius: ' Celsius', fahrenheit: ' Fahrenheit',
       sets: { 'ℝ': 'de reella talen', 'ℕ': 'de naturliga talen', 'ℤ': 'heltalen', 'ℚ': 'de rationella talen', 'ℂ': 'de komplexa talen' }, trig: { sin: 'sinus', cos: 'cosinus', tan: 'tangens' },
@@ -541,6 +543,8 @@
   };
   /* spoken maths in brackets ("(x squared minus four) times (three y plus two)") is grouped by a pause, not read as
      brackets; a bracket that holds words is an aside and gets the pauses of one */
+  // a bracket after an ordinary word, not followed by more maths, is a note in the sentence, not a group in a formula
+  const proseAside = (before, after) => { const w = (/(\p{L}+)\s+$/u.exec(before) || [])[1] || ''; return w.length >= 3 && !/^(?:plus|minus|times|over|equals|of|the|by|to|from|gånger|genom|delat|med|av|till|från|lika|root|roten|log|sin|cos|tan|exp)$/i.test(w) && !OPWORD.test(after) && !FNWORD.test(after) && !/^\s*(?:\^|\/|squared|cubed|i kvadrat)/.test(after); };
   const MATHWORDS = /\b(?:plus|minus|times|over|squared|cubed|equals|power|root|prime|log|half|thirds?|quarters?|fifth|sixth|eighth|tenth|i kvadrat|i kubik|gånger|genom|upphöjt|lika med|roten|halv|tredjedel(?:ar)?|fjärdedel(?:ar)?)\b|\d|(?:^|\s)[a-zA-Zθ](?=\s|$)/;
   const OPWORD = /^\s*(?:[×·*+\/]|times|plus|minus|over|divided|gånger|genom|delat)\b/;
   const FNWORD = /^\s*(?:ln|log|sin|cos|tan|√|the (?:natural log|square root|absolute value)|naturliga|roten|absolutbeloppet)\b/;
@@ -568,19 +572,60 @@
       left alone. */
   /* the reading rules every voice shares (engine/g2p.js speech(): "1968-1973" is "1968 to 1973", "Mhm" is "uh-huh") */
   const g2pApi = () => (typeof module !== 'undefined' && module.exports ? require('./g2p.js') : root.DSLG2P) || null;
+  const SV1 = ['', 'ett', 'två', 'tre', 'fyra', 'fem', 'sex', 'sju', 'åtta', 'nio', 'tio', 'elva', 'tolv', 'tretton', 'fjorton', 'femton', 'sexton', 'sjutton', 'arton', 'nitton'];
+  const SV10 = ['', '', 'tjugo', 'trettio', 'fyrtio', 'femtio', 'sextio', 'sjuttio', 'åttio', 'nittio'];
+  const sv99 = n => n < 20 ? SV1[n] : SV10[Math.floor(n / 10)] + SV1[n % 10];
+  const svYear = y => y >= 2000 && y < 2100 ? 'tvåtusen' + sv99(y % 100) : sv99(Math.floor(y / 100)) + 'hundra' + sv99(y % 100);
+  const SV_MONTH = 'januari|februari|mars|april|maj|juni|juli|augusti|september|oktober|november|december';
+  function svYears(t) {
+    return t.replace(/\b(1[1-9]\d{2}|20\d{2})-tal(et|ets|en)?\b/g, (m, y, e) => svYear(+y) + 'tal' + (e || ''))
+      .replace(new RegExp('((?:^|[\\s(])(?:år|i|på|sedan|från|till|under|efter|före|mellan|omkring|kring|runt|och|av|(?:\\d{1,2}\\s+)?(?:' + SV_MONTH + '))\\s+)(1[1-9]\\d{2}|20\\d{2})(?![\\d.,]\\d|\\s*(?:%|kr|kg|km|m|st)\\b)', 'gi'), (m, a, y) => a + svYear(+y))
+      .replace(/\b(1[1-9]\d{2}|20\d{2})\s*[–-]\s*(1[1-9]\d{2}|20\d{2})\b/g, (m, a, b) => svYear(+a) + ' till ' + svYear(+b));
+  }
+  const CHEM_CTX = /\b(?:bonds?|bonded|bonding|molecules?|molecular|atoms?|ions?|carbon|oxygen|hydrogen|nitrogen|compounds?|angles?|chemi\w*|vinkel\w*|bindning\w*|molekyl\w*|atom\w*|jon\w*|förening\w*)\b/i;
+  const CHEM_NAMES = {
+    en: { HCl: 'hydrochloric acid', H2SO4: 'sulfuric acid', HNO3: 'nitric acid', NaOH: 'sodium hydroxide', KOH: 'potassium hydroxide', NaCl: 'sodium chloride', KCl: 'potassium chloride', H2O: 'water', CO2: 'carbon dioxide', O2: 'oxygen', H2: 'hydrogen', Na2SO4: 'sodium sulfate', CaCO3: 'calcium carbonate', NH3: 'ammonia', CH4: 'methane', C6H12O6: 'glucose', CaCl2: 'calcium chloride', Mg: 'magnesium', MgCl2: 'magnesium chloride', Zn: 'zinc', ZnCl2: 'zinc chloride' },
+    sv: { HCl: 'saltsyra', H2SO4: 'svavelsyra', HNO3: 'salpetersyra', NaOH: 'natriumhydroxid', KOH: 'kaliumhydroxid', NaCl: 'natriumklorid', KCl: 'kaliumklorid', H2O: 'vatten', CO2: 'koldioxid', O2: 'syrgas', H2: 'vätgas', Na2SO4: 'natriumsulfat', CaCO3: 'kalciumkarbonat', NH3: 'ammoniak', CH4: 'metan', C6H12O6: 'glukos', CaCl2: 'kalciumklorid', Mg: 'magnesium', MgCl2: 'magnesiumklorid', Zn: 'zink', ZnCl2: 'zinkklorid' } };
+  const chainOk = f => (f.match(/[A-Z][a-z]?/g) || []).every(e => ELEMENTS.has(e));
+  const SUB_DIGIT = { '₀': '0', '₁': '1', '₂': '2', '₃': '3', '₄': '4', '₅': '5', '₆': '6', '₇': '7', '₈': '8', '₉': '9' };
+  const SUP_DIGIT = { '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9' };
   function spoken(s, lang) {
     let t = String(s || '');
+    if (lang === 'sv') t = svYears(t);
     const W = SAYW[lang === 'sv' ? 'sv' : 'en'];
     // maths copied from Word or a PDF: maths letters (𝑑𝑥) and full-width forms are plain letters, a division or fraction
     // slash is "/", ½ is a fraction, and the marks over a letter keep their meaning (x̄ "x bar", ẋ "x dot", p̂ "p hat")
     t = t.replace(/[\u{1D400}-\u{1D7FF}！-～]/gu, c => c.normalize('NFKC')).replace(/[∕⁄]/g, '/')
       .replace(/[½¼¾⅓⅔⅕⅙⅛]/g, c => ' ' + VULGAR[c] + ' ').replace(/[ẊẋȲȳ]/g, c => c.normalize('NFD'))
       .replace(/([A-Za-z])[̄̅]/g, '$1' + W.bar).replace(/([A-Za-z])̇/g, '$1' + W.dot).replace(/([A-Za-z])̂/g, '$1' + W.hat).replace(/([A-Za-z])⃗/g, (m, v) => W.vec + v);
+    // "Valence shell electron pair repulsion (VSEPR) theory": "… repulsion theory, or VSEPR theory, …"
+    t = t.replace(/\s\(([A-Z]{2,6})\)\s(theory|model|method|principle|law|rule|equation|process|reaction|cycle|test|system|effect|syndrome|technique|analysis)\b/g, ' $2, or $1 $2,');
+    // chemistry, said the way a chemist says it: bonds in a structural formula ("H3C−C=C", "O–H") and an ion's charge
+    // ("CO₃²⁻"); a structural formula that only repeats a name ("methyl isocyanate (H3C-N=C=O)") is left out
+    if (CHEM_CTX.test(t) || /[₀-₉][⁰¹²³⁴-⁹]*[⁺⁻]/.test(t)) {
+      t = t.replace(/(\p{L}{3,})\s*,\s*((?:\((?:[A-Z][a-z]?[\d₀-₉]*)+\)[\d₀-₉]*|[A-Z][a-z]?[\d₀-₉]*)+(?:[-−–=≡](?:\((?:[A-Z][a-z]?[\d₀-₉]*)+\)[\d₀-₉]*|[A-Z][a-z]?[\d₀-₉]*)+)+)\s*,/gu, (m, w, f) => chainOk(f) ? w + ',' : m)
+        .replace(/(\p{L}{3,})\s+\(((?:\((?:[A-Z][a-z]?[\d₀-₉]*)+\)[\d₀-₉]*|[A-Z][a-z]?[\d₀-₉]*)+(?:[-−–=≡](?:\((?:[A-Z][a-z]?[\d₀-₉]*)+\)[\d₀-₉]*|[A-Z][a-z]?[\d₀-₉]*)+)+)\)/gu, (m, w, f) => chainOk(f) ? w : m)
+        .replace(/(^|[\s,(])((?:\((?:[A-Z][a-z]?[\d₀-₉]*)+\)[\d₀-₉]*|[A-Z][a-z]?[\d₀-₉]*)+(?:[-−–=≡](?:\((?:[A-Z][a-z]?[\d₀-₉]*)+\)[\d₀-₉]*|[A-Z][a-z]?[\d₀-₉]*)+)+)(?=[\s,.;:)]|$)/g, (m, p0, f) => !chainOk(f) ? m
+          : p0 + f.replace(/[()]/g, ' ').replace(/=/g, ' double bond ').replace(/≡/g, ' triple bond ').replace(/[-−–]/g, ' ').replace(/[₀-₉]/g, x => SUB_DIGIT[x]).replace(/([A-Z][a-z]?)(\d+)/g, '$1 $2 ').replace(/\s+/g, ' ').trim())
+        .replace(/((?:[A-Z][a-z]?[₀-₉]*)+)([⁰¹²³⁴-⁹]*)([⁺⁻])/g, (m, f, n, c2) => f.replace(/[₀-₉]+/g, d => ' ' + [...d].map(x => SUB_DIGIT[x]).join('') + ' ').replace(/([A-Z][a-z]?)/g, ' $1 ').replace(/\s+/g, ' ').trim() + ', ' + (n ? [...n].map(x => SUP_DIGIT[x]).join('') + ' ' : '') + (c2 === '⁺' ? 'plus' : 'minus'));
+    }
+    // a simple reaction of well-known substances ("HCl + NaOH → NaCl + H2O") is said with their names, so it can be followed
+    // by ear: "hydrochloric acid plus sodium hydroxide gives sodium chloride plus water" (the board keeps the formula)
+    t = t.replace(/(^|[\s:,(])((?:[A-Z][a-z]?\d*){1,6})\s*\+\s*((?:[A-Z][a-z]?\d*){1,6})\s*(?:→|->|⟶)\s*((?:[A-Z][a-z]?\d*){1,6})\s*\+\s*((?:[A-Z][a-z]?\d*){1,6})(?=[\s.,;:)]|$)/g, (m, p0, a1, b1, c1, d1) => {
+      const N = CHEM_NAMES[lang === 'sv' ? 'sv' : 'en'], all = [a1, b1, c1, d1];
+      return all.every(x => N[x]) ? p0 + N[a1] + (lang === 'sv' ? ' plus ' : ' plus ') + N[b1] + (lang === 'sv' ? ' ger ' : ' gives ') + N[c1] + ' plus ' + N[d1] : m;
+    });
+    // "pH" is said as its letters, and VSEPR as "vesper", as chemists say it
+    t = t.replace(/\bpH\b/g, 'P H');
+    if (lang !== 'sv') t = t.replace(/\bVSEPR\b/g, 'vesper');
     const G = g2pApi(); if (G && G.speech) t = G.speech(t, lang);
+    // ions, only where the line is about chemistry ("UK- and US-based" stays as it is)
+    if (/\b(?:ions?|jon|joner|jonen|acids?|syra|syror|bases?|baser|alkali\w*|charged?|laddning\w*|pH)\b/i.test(t)) t = t.replace(/\s*\(\s*((?:[A-Z][a-z]?){1,2}\d*)([+-])\s*\)/g, (m, f, c) => ', ' + (/^[A-Z]{2}$/.test(f) ? f.split('').join(' ') : f) + (c === '+' ? ' plus' : ' minus') + ',')
+      .replace(/(^|[\s(,])((?:[A-Z][a-z]?){1,2}\d*)([+-])(?=[\s,.;:)]|$)/g, (m, p, f, c) => p + (/^[A-Z]{2}$/.test(f) ? f.split('').join(' ') : f) + (c === '+' ? ' plus' : ' minus'));
     const DIFF = lang === 'sv' ? /\bd([xyztvwrθ])\b/g : /\bd([xyztuvwrθ])\b/g;
     t = t.replace(/\b(?:open(?:ing)?|left)\s+(?:parenthesis|parentheses|bracket|brace)\b/gi, '(').replace(/\b(?:close(?:d|ing)?|right)\s+(?:parenthesis|parentheses|bracket|brace)\b/gi, ')')
       .replace(/\b(?:vänster|öppna(?:nde)?)\s+parentes(?:en)?\b/gi, '(').replace(/\b(?:höger|stäng(?:ande|er)?)\s+parentes(?:en)?\b/gi, ')');
-    if (!MAYBE.test(t) && !(new RegExp(DIFF.source)).test(t)) return t;
+    if (!MAYBE.test(t) && !(new RegExp(DIFF.source)).test(t)) return t.replace(/,\s*([.!?])/g, '$1');
     // a line whose only "maths" is a chemical formula or an abbreviation ("it needs CO2", "DNA", "ATP") is read as words,
     // with the formula spelled out; the maths rules below never touch it ("hjälp" was read "h jäl p" next to "DNA")
     const plain = t.replace(CHEM, '$1 ').replace(/(^|[^\p{L}\p{N}])[A-ZÅÄÖ]{2,}\d*(?![\p{L}\p{N}])/gu, '$1 ');
@@ -606,13 +651,14 @@
     t = t.replace(/[{}\\]/g, '');
     t = t.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹ⁿ⁻]+/g, m => '^' + [...m].map(c => SUPS[c]).join(''));
     t = t.replace(/[₀-₉ₐₑₒₓₕₖₗₘₙₚₛₜᵢⱼ]+/g, m => '_' + [...m].map(c => SUBS[c]).join(''));
+    t = t.replace(/\b([A-Z](?:_\d+)?)(e\s*\^)/g, '$1 × $2');
     // units after a number: "9.8 m/s²" "metres per second squared", "60 km/h", "100 °C", "5 kg"
     const U = W.units, unit = (u, n) => U[u] ? U[u][String(n).trim() === '1' ? 0 : 1] : null;
     t = t.replace(/(\d)\s*°\s*([CF])\b/g, (m, d, k) => d + W.deg + (k === 'C' ? W.celsius : W.fahrenheit))
       .replace(/(\d+(?:[.,]\d+)?)\s*(k?m|cm|mm|k?g|mg|mol|k?J|l|L|ml|mL)\s*\/\s*(s|h|hr|min|k?m|cm|L|l|kg|mol)(\s*\^\s*\(?\s*[23]\s*\)?)?(?![\w^])/g, (m, n, a, b, p) => {
         const sq = p && /2/.test(p), cu = p && /3/.test(p), timeUnit = /^(?:s|h|hr|min)$/.test(b);
         if (!U[a] || !U[b] || (p && !sq && !cu)) return m;
-        return n + ' ' + unit(a, n) + W.per + (p && !timeUnit ? (sq ? W.square : W.cubic) : '') + U[b][0] + (p && timeUnit ? (sq ? W.sq : W.cube) : '');
+        return n + ' ' + unit(a, n) + W.per + (p && !timeUnit ? (sq ? W.square : W.cubic) : '') + U[b][0] + (p && timeUnit ? (sq ? W.sqTime : W.cube) : '');
       })
       .replace(/(\d+(?:[.,]\d+)?)\s*(k?m|cm|mm)\s*\^\s*\(?\s*([23])\s*\)?(?![\w^])/g, (m, n, a, p) => n + ' ' + (p === '2' ? W.square : W.cubic) + unit(a, n))
       .replace(/(\d+(?:[.,]\d+)?)\s*(km|cm|mm|nm|kg|mg|ms|min|hr|kN|kJ|kWh|kW|mV|mA|Ω|kPa|Pa|kHz|MHz|Hz|ml|mL|mol)(?![\w^\/])/g, (m, n, u) => n + ' ' + unit(u, n))
@@ -644,7 +690,7 @@
     t = t.replace(/(^|[=+−\-×*\/(,]\s*|\d|\b\d\/\d\s)([A-Za-z]{2,4})(?=\s*(?:[=+−\-×*\/)^²³(]|$|[.,;:!?](?:\s|$)))/g, (m, pre, w) =>
       FN.test(w) || W.units[w] || (/\d$/.test(pre) && /^(?:st|nd|rd|th|am|pm|s)$/i.test(w)) || /^[A-ZÅÄÖ][a-zåäö]+$/.test(w) ||     // "Next," and "So:" are words
       !(w.length === 2 || (/[a-z]/.test(w) && /[A-Z]/.test(w)) || !/[aeiouy]/i.test(w)) ? m : pre + (/\d$/.test(pre) ? ' ' : '') + w.split('').join(' '));
-    t = t.replace(/\b([a-zA-Zθ])_\(?([0-9]+)\)?/g, '$1 $2').replace(/\b([a-zA-Zθ])_\(?([a-zA-Z])\)?/g, (m, v, s2) => v + W.sub + s2);
+    t = t.replace(/\b([a-zA-Zθ])_\(?([0-9]+)\)?/g, (m, v, n) => v + ' ' + (n === '0' ? W.zero : n)).replace(/\b([a-zA-Zθ])_\(?([a-zA-Z])\)?/g, (m, v, s2) => v + W.sub + s2);
     t = t.replace(/\bd([a-zA-Z])\s*\/\s*d([a-zA-Z])\b/g, (m, a, b) => W.d + a + W.by + W.d + b);
     t = t.replace(/\b(?:the\s+)?(?:integral|integralen)\s*∫/gi, '∫').replace(/([0-9)′″‴²³]|(?<![\p{L}])[a-zA-Z])(d[xyztvwrθ])(?![\p{L}\p{N}_])/gu, '$1 $2').replace(DIFF, (m, v) => W.d + v);   // "dx" is two letters, not a word ("2xdx", "f(x)dx", "ydy"; never "body" or "ready")
     t = t.replace(/(^|[\s=(,])[-−‑](?=\d)/g, '$1' + W.minusN).replace(/(^|[\s=(,])[-−‑](?=[a-zA-Zθ]{1,3}(?![a-zA-Z]))/g, '$1' + W.minusN);   // "x = -2", "-kx", "(−b …"
@@ -661,10 +707,12 @@
       .replace(/(^|[^\w])([fghpqPE])\s*\((?=[^()]*\b[a-zA-Zθ]\b)/g, (m, p, w) => p + w + W.of + '(')
       .replace(/\)\s*([a-zA-Z])(?=\s*(?:$|[.,;:!?=+\-−×*\/)]))/g, ')' + W.times + '$1');
     t = t.replace(/\b([A-Z])(e\s*\^)/g, '$1 $2');                                                                  // Ce^(kt): C times e to the …
+    t = t.replace(/\^\s*\(\s*([a-zA-Zθ](?:\^\s*[23]|[²³])?)\s*\/\s*([234])\s*\)/g, (m, a, n) => '^(' + W.frac['1/' + n] + ' ' + a + ')');
+    if (lang === 'sv') t = t.replace(/\(\s*([a-zA-Z])\s*\/\s*2\s*\)/g, '$1 halva').replace(/(^|[\s=(±+\-−])([a-zA-Z])\s*\/\s*2(?![\d.)])/g, '$1$2 halva');
     t = t.replace(/\^\s*(?:\(\s*2\s*\)|2)(?!\d|\.\d)/g, W.sq).replace(/\^\s*(?:\(\s*3\s*\)|3)(?!\d|\.\d)/g, W.cube)
       .replace(/\^\s*\(([^()]{1,24})\)/g, (m, e) => W.pow + e).replace(/\^\s*(-?[\w.]+)/g, (m, e) => W.pow + e)
       .replace(new RegExp(W.pow.trim() + '\\s*[-−]\\s*', 'g'), W.pow.trim() + ' ' + W.minusN);
-    t = t.replace(/√\s*\(([^()]{1,40})\)/g, (m, e) => W.root + e).replace(/√\s*/g, W.root).replace(/∫\s*/g, W.integral);
+    t = t.replace(/√\s*\(([^()]{1,40})\)/g, (m, e) => lang === 'sv' && /\s[+\-−]\s|\s(?:plus|minus)\s/.test(e) ? W.root.trim() + ', ' + e + ',' : W.root + e).replace(/√\s*/g, W.root).replace(/∫\s*/g, W.integral);
     // "sin" said as "sine" where it is the function, not the word ("the sin of pride")
     t = t.replace(/\b(sin|cos|tan)\b(?=\s*(?:\(|\^|squared\b|cubed\b|i kvadrat\b|of\b|av\b|[a-zA-Zθπα-ω](?![a-zA-Z])|\d))/g, (m, f) => W.trig[f] || f);
     t = t.replace(/[πθλαβγΔδμσωεφρτ]/g, c => ' ' + GREEK[c] + ' ').replace(/∞/g, ' ' + W.inf + ' ').replace(/°/g, W.deg).replace(/%/g, W.pct);
@@ -676,17 +724,27 @@
       .replace(/([\w)])\s*[×·*]\s*([\w(])/g, '$1' + W.times + '$2').replace(/÷/g, W.div)
       .replace(/([\w)])\s*\/\s*([\w(])/g, '$1' + W.over + '$2')
       .replace(/<(?=\s*\d)/g, W.lt).replace(/>(?=\s*\d)/g, W.gt);
-    t = t.replace(/\bto the\s*\(/g, W.pow.trim() + ' (');                                                  // "e to the (x cubed …)"
+    // "x squared over 2, plus C": the pause says the plus isn't under the fraction line
+    t = t.replace(new RegExp('(' + W.over + '[\\w.]+)(?=' + W.plus + '|' + W.minus + ')', 'g'), '$1,');
+    t = t.replace(/\bto the\s*\(/g, W.pow.trim() + ' (');
+    // Swedish: the square root of a sum is said with a pause around it ("roten ur, 4 plus 5, är lika med …")
+
+    if (lang === 'sv') {
+      t = t.replace(/(^|\s)(blir|är|var)\s+((?:alltså|då|nu|ju)\s+)?([a-zA-Zθ](?:\s+(?:noll|ett|två|i kvadrat))?)\s+är lika med(?![\p{L}])/gu, (m, p0, v, adv, x) => p0 + v + ' ' + (adv || '') + x + ' lika med');
+      // after one "x lika med", the next in the same sentence too ("… och q lika med minus 5")
+      t = t.split(/(?<=[.!?])\s+/).map(z => /\b[a-zA-Z] lika med\b/.test(z) ? z.replace(/\b(och|eller)\s+([a-zA-Z])\s+är lika med\b/g, '$1 $2 lika med') : z).join(' ');
+    }
+    if (lang === 'sv') t = t.replace(/(^|[^\d,.])1 (newton|meter|sekund|minut|timme|liter|mol|joule|watt|volt|ampere|krona|procent|grad)\b/g, '$1en $2').replace(/(^|[^\d,.])1 (kilogram|gram|hekto|år|dygn)\b/g, '$1ett $2');                                                  // "e to the (x cubed …)"
     for (let i = 0; i < 4; i++) {
       const before = t;
-      t = t.replace(/\(([^()]*)\)/g, (m, c, off, str) => MATHWORDS.test(c) && (c.match(/\S+/g) || []).length <= 14
+      t = t.replace(/\(([^()]*)\)/g, (m, c, off, str) => MATHWORDS.test(c) && (c.match(/\S+/g) || []).length <= 14 && !proseAside(str.slice(0, off), str.slice(off + m.length))
         ? ' ' + c + (OPWORD.test(str.slice(off + m.length)) ? ', ' : FNWORD.test(str.slice(off + m.length)) ? W.times : ' ')
         : ', ' + c + ', ');
       if (t === before) break;
     }
     t = t.replace(/[()]/g, ' ');
     t = t.replace(/(^|[^'’\p{L}\p{N}_])([b-df-hj-np-tv-z])([b-df-hj-np-tv-z])(?![\p{L}\p{N}_])/giu, (m, a, x, y) => SOFTPAIR.test(x + y) ? m : a + x + ' ' + y);   // "kt" in maths is k times t (never a part of "hjälp")
-    return t.replace(/\s+/g, ' ').replace(/\s+([.,;:!?])/g, '$1').replace(/,(\s*,)+/g, ',').replace(/(^|[.!?]\s*),\s*/g, '$1').replace(/,\s*([.!?])/g, '$1').trim();
+    return t.replace(/\s+/g, ' ').replace(/\s+([.,;:!?])/g, '$1').replace(/,(\s*,)+/g, ',').replace(/(^|[.!?]\s*),\s*/g, '$1').replace(/,\s*([.!?])/g, '$1').trim().replace(/,$/, '');
   }
 
   /* ---------- explanations from Wikipedia (engine/explain.js) ----------
@@ -909,7 +967,7 @@
   const headName = h => String(h || '').replace(/^\s*(?:\d+(?:\.\d+)*|[IVX]+\.)\s+/, '').trim();   // "4.1 Exercises" -> "Exercises"
   /** the text a whole-text video teaches: "## heading" lines and paragraphs, with the non-teaching sections left out */
   function wholeText(text) {
-    return sectionsOf(text).filter(s => !(s.head && NOT_TEACHING.test(headName(s.head))))
+    return sectionsOf(cleanFirst(text)).filter(s => !(s.head && NOT_TEACHING.test(headName(s.head))))
       .map(s => [s.head ? '## ' + s.head : '', ...s.blocks].filter(Boolean).join('\n\n')).filter(Boolean).join('\n\n');
   }
   // a block too long for one piece: its sentences, in groups that fit (a sentence too long for a piece: cut at words)
