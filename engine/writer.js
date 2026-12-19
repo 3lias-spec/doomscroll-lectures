@@ -124,14 +124,23 @@
     const secsRaw = net && net.sections ? net.sections(raw) : [{ head: '', blocks: raw.split(/\n\s*\n/) }];
     const prime = t => t.replace(/\^\(\s*(?:'''|‴)\s*\)/g, '‴').replace(/\^\(\s*(?:''|″)\s*\)/g, '″').replace(/\^\(\s*['′]\s*\)/g, '′').replace(/\^\(\((\d+)\)\)/g, '^($1)');
     const all = [], heads = [], secs = [];
+    /* a long page about a theory or a thing (mostly in the present tense, like a pasted Wikipedia article): the story of
+       how it was found and who it is named after is left out of the video ("History", "It is also named the Gillespie–
+       Nyholm theory after its two main developers…"); a history text, mostly in the past tense, keeps everything */
+    const nPastW = (raw.match(/(?:^|[^\p{L}])(?:was|were|had|became|began|led|grew|came|went|built|fought|won|lost|fell|rose|took|gave|held|var|blev|hade|kom|gick|började|ledde|växte|byggdes|föll)(?![\p{L}])/giu) || []).length;
+    const nPresW = (raw.match(/(?:^|[^\p{L}])(?:is|are|has|have|can|does|do|gives|makes|är|har|blir|kan|ger|gör|finns)(?![\p{L}])/giu) || []).length;
+    const aboutThing = raw.length > 2500 && nPresW >= 15 && nPresW > nPastW * 1.5;
+    const STORY_HEAD = /^(?:history|historical (?:background|development|overview)|etymology|names?|naming|nomenclature|terminology|historia|etymologi|namn|namngivning)$/i;
+    const NAMED_AFTER = /\b(?:is|are|was) (?:also )?(?:named|called|known as) (?:the )?\p{Lu}[^,.]{1,60}? after (?:its|the|their|his|her|\p{Lu})|\b(?:kallas|uppkallad|uppkallat) (?:också |även )?\p{Lu}[^,.]{1,60}? efter /u;
     secsRaw.forEach(sc => {
       const head = String(sc.head || '').replace(/^#+\s*/, '').replace(/\s*\(continued\)\s*$/i, '').trim();
+      if (aboutThing && STORY_HEAD.test(head.replace(/[.:]+$/, ''))) return;
       if (head && !GENERIC_HEAD.test(head.replace(/[.:]+$/, ''))) heads.push(head);
       const blocks = [];
       (sc.blocks || []).forEach(b => {
         const t = prime(String(b));
         const list = /^\s*(?:[-•*·▪]|\d+[.)])\s/.test(t), ordered = /^\s*\d+[.)]\s/.test(t);
-        const idx = sentences(t, 2, 5000).map(x => { all.push(x); return all.length - 1; });
+        const idx = sentences(t, 2, 5000).filter(x => !(aboutThing && NAMED_AFTER.test(x))).map(x => { all.push(x); return all.length - 1; });
         if (idx.length) blocks.push({ idx, list, ordered });
       });
       if (blocks.length) secs.push({ head, blocks });
@@ -387,6 +396,18 @@
     return out;
   };
   // the sentences of a scene as it will be said (already sayable: no abbreviations left to trip over)
+  /* a sentence's content words, with the usual other names of a few countries and wars made one ("the United States"
+     is "USA"), cut to five letters: for "does this sentence only say again what was just said?" */
+  const CW_STOP = /^(?:the|and|for|was|were|are|that|this|with|from|which|who|its|their|has|had|have|been|between|each|other|why|called|also|into|than|then|there|they|them|det|och|som|för|var|med|från|att|den|har|hade|varit|mellan|varandra|varför|kallas|också|sedan|där|dem|deras|vara|blev)$/;
+  const cwOf = x => String(x || '').toLowerCase()
+    .replace(/\bunited states(?: of america)?\b/g, 'usa').replace(/\bsoviet union\b|sovjetunionen/g, 'ussr')
+    .replace(/\bunited kingdom\b|\bgreat britain\b|\bbritain\b|storbritannien/g, 'uk')
+    .replace(/\bsecond world war\b|\bworld war (?:two|2|ii)\b|\bww2\b|andra världskriget/g, 'ww2').replace(/\bfirst world war\b|\bworld war (?:one|1|i)\b|\bww1\b|första världskriget/g, 'ww1')
+    .split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 2 && !CW_STOP.test(w)).map(w => w.replace(/(?<=\p{L}{3})s$/u, '').slice(0, 5));
+  // a sentence that leans on the one before it ("It carries…", "This is how…", "Den innehåller…")
+  const LEANS = /^(?:it|its|they|their|this|these|that|those|he|she|his|her|there|den|det|dess|de|deras|dessa|detta|han|hon|hans|hennes|där)\b/i;
+  // does `by` already say (nearly) everything `x` says?
+  const coveredBy = (x, by, th) => { const b = cwOf(x), bag = new Set(cwOf(by)); return b.length >= 3 && b.filter(w => bag.has(w)).length >= b.length * (th || 0.7); };
   const saidSentences = t => String(t || '').split(/(?<=[.!?])\s+(?=["“(]?[\p{Lu}\p{N}])/u).map(s => s.trim()).filter(Boolean);
   const NOT_LABEL = /\b(?:is|are|was|were|be|been|has|have|had|can|could|will|would|shall|should|may|might|must|do|does|did|gives|makes|means|shows|says|är|var|vara|har|hade|kan|kunde|ska|skulle|blir|blev|ger|gör|betyder|visar|säger)\b/i;
   const LABEL_START = /^(?:then|so|thus|now|next|first|finally|also|and|but|or|if|when|after|before|while|here|there|this|that|these|those|it|we|you|i|they|he|she|in|on|at|for|with|by|from|to|of|as|sedan|sen|så|nu|först|slutligen|också|och|men|eller|om|när|efter|innan|medan|här|där|detta|denna|dessa|vi|du|jag|han|hon|man|på|vid|för|med|av|från|till|som)\b|\b(?:we|you|they|vi|du|jag|ni)\b/i;
@@ -506,7 +527,7 @@
       phaseNextSay: (p, x, i) => ['Sedan kommer ', 'Därefter kommer ', 'Efter det kommer '][(i || 0) % 3] + p + ': ' + x, phaseLastSay: (p, x) => (/^cytokines/i.test(p) ? 'Efter mitosen kommer ' : 'Sist kommer ') + p + ': ' + x,
       andDef: x => 'Och ' + x + ' då?', andIf: x => 'Men om ' + x + ' då?', andSubj: x => 'Och ' + x + ' då?', dated: (d, full) => 'Vad hände ' + (full ? 'den ' : '') + d + '?', andDated: (d, full) => 'Och ' + (full ? 'den ' : '') + d + '?',
       sameAs: (x, y) => 'Är ' + x + ' samma sak som ' + y + '?',
-      example: 'Kan du ge ett exempel?', examples: ['Kan du ge ett exempel?', 'Som vad då?', 'Har du något exempel?'], sure: x => 'Visst, ' + x, yes: 'Ja. ', name: 'Har det ett namn?', means: 'Vad betyder det?', then: ['Och sen?', 'Vad händer sen?'],
+      example: 'Kan du ge ett exempel?', examples: ['Kan du ge ett exempel?', 'Som vad då?', 'Har du något exempel?', 'Hur kan det se ut?', 'Finns det något exempel på det?', 'Till exempel?'], sure: x => 'Visst, ' + x, yes: 'Ja. ', name: 'Har det ett namn?', means: 'Vad betyder det?', then: ['Och sen?', 'Vad händer sen?'],
       whatIf: x => 'Och om ' + x + '?', thenSay: x => 'Då ' + x, why: ['Varför då?', 'Hur kommer det sig?'], because: x => 'Eftersom ' + x,
       same: y => 'Är det samma sak som ' + y + '?', no: 'Nej. ', alsoCalled: x => 'Den kallas också ' + x + '.', isAlsoCalled: x => ' kallas också ' + x + '.',
       between: ['Okej.', 'Mm.', 'Aha.'], react: ['Aha, det låter logiskt.', 'Okej, jag fattar.', 'Jaha, då förstår jag.'],
@@ -529,7 +550,7 @@
       phaseNextSay: (p, x, i) => ['Next comes ', 'Then comes ', 'After that comes '][(i || 0) % 3] + p + ': ' + x, phaseLastSay: (p, x) => (/^cytokines/i.test(p) ? 'After mitosis comes ' : 'Last comes ') + p + ': ' + x,
       andDef: x => 'And ' + x + '?', andIf: x => 'And if ' + x + '?', andSubj: x => 'And ' + x + '?', dated: (d, full) => 'What happened ' + (full ? 'on ' : 'in ') + d + '?', andDated: (d, full) => 'And ' + (full ? 'on ' : 'in ') + d + '?',
       sameAs: (x, y) => 'Is ' + x + ' the same as ' + y + '?',
-      example: 'Can you give me an example?', examples: ['Can you give me an example?', 'Like what?', "What's an example of that?"], sure: x => 'Sure, ' + x, yes: 'Yes. ', name: 'Is there a name for that?', means: 'What does that mean?', then: ['And then?', 'What happens next?'],
+      example: 'Can you give me an example?', examples: ['Can you give me an example?', 'Like what?', "What's an example of that?", 'What would that look like?', 'Is there an example?', 'Got an example?'], sure: x => 'Sure, ' + x, yes: 'Yes. ', name: 'Is there a name for that?', means: 'What does that mean?', then: ['And then?', 'What happens next?'],
       whatIf: x => 'What if ' + x + '?', thenSay: x => 'Then ' + x, why: ['Why?', 'How come?', "Why's that?"], because: x => 'Because ' + x,
       same: y => 'Is that the same as ' + y + '?', no: 'No. ', alsoCalled: x => "It's also called " + x + '.', isAlsoCalled: x => ' is also called ' + x + '.',
       between: ['Okay.', 'Mm-hm.', 'Right.'], react: ['That makes sense.', 'Okay, got it.', 'Oh, I see.'],
@@ -542,10 +563,29 @@
       closeT: "That's it! Now test yourself with the quiz.", closeS: "Let's do it!"
     };
 
-    /* what a sentence does, and so what Momo can ask before it (null: nothing fits) */
+    /* what kind of thing a named event or document is, said plainly ("Truman Doctrine" → "It was a policy from"),
+       so "What was the Truman Doctrine?" is answered with what it was, not only when; '' when the name doesn't say */
+    const whatKind = name => {
+      const ws = String(name).toLowerCase().split(/\s+/), head = ws.includes('of') ? ws[ws.indexOf('of') - 1] : ws[ws.length - 1];
+      if (sv) {
+        const K = [[/doktrin(?:en)?$/, 'Det var en princip från'], [/kris(?:en)?$/, 'Det var en kris'], [/plan(?:en)?$/, 'Det var en plan från'], [/krig(?:et)?$/, 'Det var ett krig'],
+          [/(?:fördrag|avtal|pakt)(?:et|en)?$/, 'Det var ett avtal från'], [/mur(?:en)?$/, 'Det var en mur från'], [/revolution(?:en)?$/, 'Det var en revolution'], [/blockad(?:en)?$/, 'Det var en blockad'],
+          [/(?:lag|lagen)$/, 'Det var en lag från'], [/(?:slag|slaget)$/, 'Det var ett slag'], [/(?:upprorer|uppror|upproret)$/, 'Det var ett uppror'], [/(?:reform|reformen)$/, 'Det var en reform från']];
+        const k = K.find(([re]) => re.test(ws[ws.length - 1])); return k ? k[1] + (/från$/.test(k[1]) ? '' : ' år') : '';
+      }
+      const K = { doctrine: 'a policy from', policy: 'a policy from', plan: 'a plan from', treaty: 'an agreement from', pact: 'an agreement from', agreement: 'an agreement from', act: 'a law from',
+        law: 'a law from', declaration: 'a statement from', crisis: 'a crisis in', war: 'a war in', battle: 'a battle in', revolution: 'a revolution in', blockade: 'a blockade in', airlift: 'an airlift in',
+        invasion: 'an invasion in', rebellion: 'a rebellion in', uprising: 'an uprising in', strike: 'a strike in', conference: 'a meeting in', summit: 'a meeting in', election: 'an election in',
+        speech: 'a speech in', wall: 'a wall from', reform: 'a reform from', reforms: 'reforms from', programme: 'a programme from', program: 'a program from', deal: 'a deal from', embargo: 'an embargo from' };
+      return K[head] ? (/s from$/.test(K[head]) && !/^an? /.test(K[head]) ? 'They were ' : 'It was ') + K[head] : '';
+    };
     const label = s => {
       const my = LABEL_YEAR.exec(s);
-      if (my && !notLabel(my[1])) return { lab: my[1], aside: '', rest: (sv ? 'Det var ' + my[2] + '. ' : 'That was in ' + my[2] + '. ') + cap1(sv ? my[3] : my[3].replace(/\bwill\b/g, 'would')), year: my[2] };
+      if (my && !notLabel(my[1])) {
+        const kind = whatKind(my[1]), body = sv ? my[3] : my[3].replace(/\bwill\b/g, 'would');
+        const rest = kind ? kind + ' ' + my[2] + ': ' + lcFirst(body).replace(/^(?=\p{Lu}{2})/u, '') : (sv ? 'Det var ' + my[2] + '. ' : 'That was in ' + my[2] + '. ') + cap1(body);
+        return { lab: my[1], aside: '', rest, year: my[2] };
+      }
       const m = LABEL.exec(s); if (!m) return null;
       const lab = m[1].trim(), aside = m[2] && m[2].trim(), rest = m[3].trim();
       if (lab.split(' ').length > 5 || notLabel(lab) || P.pron.test(lab) || /\d/.test(lab)) return null;
@@ -603,10 +643,11 @@
     const askedKeys = []; let nEx = 0, listIntro = false;
     // "the nuclear membrane" when the text says "the nuclear membrane", "a centromere" when it says "a centromere"
     const theA = t => { const tx = ' ' + String(c.text || '') + ' ', e = String(t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      if (isAre(t) === 'are' || /^\p{Lu}/u.test(t)) return t;
+      if (isAre(t) === 'are' || /^\p{Lu}/u.test(t) || /(?:sion|tion|ism|ity|ness|ance|ence|ics)$/i.test(t)) return t;     // "what's diffusion?", not "a diffusion"
       if (new RegExp('\\bthe\\s+' + e + '\\b', 'i').test(tx)) return 'the ' + t;
       const m = new RegExp('\\b(an?)\\s+(?:\\p{L}+\\s+)?' + e + '\\b', 'iu').exec(tx) || (!/s$/i.test(t) && new RegExp('\\b' + e + '(?:s|es)\\b', 'i').test(tx));
       return m ? (/^[aeiou]/i.test(t) ? 'an ' : 'a ') + t : t; };
+    let askedTip = false;
     let nWhy = 0, nThen = 0, ne = 0, sinceReact = 3, guesses = 0, heard = ' ', heardNow = '', lastAsk = '', labForm = '', nPhase = 0, nNext = 0;
     const flat = t => ' ' + String(t).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim() + ' ';
     const heardOf = x => { const w = flat(String(x).replace(/^(?:an?|the|en|ett|den|det)\s+/i, '')).trim(); return !!w && (heard + heardNow).includes(' ' + w); };
@@ -692,7 +733,13 @@
           const defA = !sv && k.type === 'def' && /^It's (an?) /.exec(String(k.say || ''));          // "What's a simile?", not "What does simile mean?"
           const q = k.ask ? k.ask : last ? (counted ? L.labLast(kx) : L.labAnd(kx)) : defA && lastAsk !== 'label:def' ? "What's " + defA[1] + ' ' + kx + '?' : lastAsk === 'label:' + k.type ? (labForm === 'and' ? L.about(kx) : L.labAnd(kx)) : form(kx);
           labForm = last ? 'last' : lastAsk === 'label:' + k.type ? (labForm === 'and' ? 'about' : 'and') : 'form';
-          askAs(q, 'label:' + k.type); said.push(k.say); since++; return;
+          // "What's neutralisation?" is answered with what it is (the explanation), then the text's "acid plus base gives salt
+          // plus water" - not the formula first and "Wait, what does neutralisation actually mean?" after it
+          const bareL = x => flat(x).trim().replace(/(?:es|s|na|er|ar|en|et)$/, '');
+          const exL = (sc.explain || []).find(e => !e.topic && bareL(e.term) === bareL(k.lab));
+          let exT = exL ? exL.text : ''; const tailC = /,\s+([^,]{6,})[.!]$/.exec(exT);
+          if (tailC && coveredBy(tailC[1], k.say, 0.6)) exT = exT.slice(0, tailC.index) + '.';
+          askAs(q, 'label:' + k.type); if (exL) { said.push(exT); sc.explain = sc.explain.filter(e => e !== exL); } said.push(k.say); since++; return;
         }
         if (k && k.k === 'plain') { said.push(k.say); since++; return; }
         if (k && k.k === 'example' && may) {
@@ -730,7 +777,8 @@
           askAs(opt.subjNew, 'subj');
           const ex = (sc.explain || []).find(e => !e.topic && flat(opt.subjNew).includes(flat(e.term).trim().replace(/(?:es|s|na|er|ar)$/, '')));
           if (ex) { said.push(ex.text); sc.explain = sc.explain.filter(e => e !== ex); }
-          said.push(s); since++; return;
+          // "Indicators change colour depending on the pH." right after "An indicator is a substance that changes colour…"
+          if (!(ex && coveredBy(s, ex.text, 0.7))) said.push(s); since++; return;
         }
         if (j === 0 && !opt.noAsk && opt.subj) { askAs(L.andSubj(opt.subjSaid || keep(opt.subj)), 'subj'); said.push(s); since++; return; }
         // "The law of demand says…" then "The law of supply says…": "And the law of supply?"
@@ -751,7 +799,35 @@
         const a = said.slice(0, best), b = said.slice(best); said = a; flush(); out.push({ who: 's', text: L.between[(opt.i || 0) % L.between.length] }); said = b;
       }
       flush();
-      if (topicLines(sc).length) out.splice(out.length && out[0].who === 's' ? 1 : 0, 0, ...topicLines(sc));
+      const tl = topicLines(sc);
+      if (tl.length) {
+        // the text's own first sentences, when they only say again what the explanation just said ("The Cold War lasted
+        // from 1945 to 1991, the USA versus the USSR, never fought directly"), are left out
+        const bag = new Set(cwOf(tl.map(l => l.text).join(' '))), at = out.length && out[0].who === 's' ? 1 : 0;
+        for (let k = at; k < out.length && out[k].who === 't'; k++) {
+          const ss = saidSentences(out[k].text); let cut = 0;
+          while (cut < ss.length) { const b = cwOf(ss[cut]); if ((b.length >= 4 && b.filter(w => bag.has(w)).length >= b.length * 0.7) || (cut > 0 && LEANS.test(ss[cut]) && b.filter(w => bag.has(w)).length >= 1)) cut++; else break; }
+          // a notes line that half repeats it keeps only its new part: "The Cold War lasted from 1945 to 1991, the USA versus
+          // the USSR, never fought directly" after the explanation is "They never fought directly."
+          if (cut < ss.length) {
+            const b = cwOf(ss[cut]), cl = ss[cut].replace(/[.!?]+$/, '').split(/,\s+/);
+            if (cl.length >= 2 && b.length >= 4 && b.filter(w => bag.has(w)).length >= b.length * 0.5) {
+              const keepCl = cl.filter(x => { const cb = cwOf(x); return cb.length && cb.filter(w => bag.has(w)).length < cb.length * 0.6; });
+              const PREP0 = c.sv ? /^(?:i|på|under|vid|för|med|av|till|från|efter|innan)\s/i : /^(?:in|on|at|during|for|with|by|to|from|after|before|of)\s/i;
+              if (keepCl.length && keepCl.length < cl.length && cwOf(keepCl.join(' ')).length >= 2 && !PREP0.test(keepCl[0])) {
+                let t2 = keepCl.join(', ');
+                if ((c.sv ? /^(?:aldrig|inte|alltid|ofta|också|båda|mest|bara)\b/i : /^(?:never|not|always|often|also|both|mostly|mainly|only)\b/i).test(t2)) t2 = (c.sv ? 'De ' : 'They ') + t2;
+                ss[cut] = t2.charAt(0).toUpperCase() + t2.slice(1) + '.';
+              }
+            }
+          }
+          if (!cut && ss.join(' ') === out[k].text) break;
+          out[k].text = ss.slice(cut).join(' ');
+          if (cut < ss.length) break;
+        }
+        for (let k = out.length - 1; k >= at; k--) if (!out[k].text) out.splice(k, 1);
+        out.splice(at, 0, ...tl);
+      }
       out.push(...explainLines(sc));
       // now and then a short "That makes sense." after an explanation or an example (never a random "Clever.")
       if (react && sinceReact >= 3 && out.length && out[out.length - 1].who === 't' && !SAD.test(sc.narration)) { out.push({ who: 's', text: L.react[(opt.i || 0) % L.react.length] }); sinceReact = 0; } else sinceReact++;
@@ -874,6 +950,18 @@
       if (!sv) lines.forEach(l => { if (l.who === 't' && /“/.test(l.text)) l.text = l.text
         .replace(/(^|[.!?]\s+)(Sure,\s+)?“([^”]{3,90}?)[.,]?”\s+(suggests|makes|shows|creates|gives|means|sounds|feels)\b/g, (m, p0, sure, q, v) => p0 + (sure ? 'Sure. ' : '') + 'Take “' + cap1(q) + '.” That ' + v)
         .replace(/(^|[.!?]\s+)In\s+“([^”]{3,90}?)[.,]?”,\s+/g, (m, p0, q) => p0 + 'Take “' + cap1(q) + '.” There, '); });
+      // two laws in one breath ("The law of demand says… The law of supply says…"): Momo asks for the second one
+      const LAWQ = sv ? /^((?:Lagen|Principen|Regeln) om [^,.]{2,40}?) (?:säger|innebär|betyder)\b/ : /^The ((?:(?:first|second|third) )?(?:law|rule|principle) of [^,.]{2,40}?) (?:says|states|means)\b/;
+      for (let li = 0; li < lines.length; li++) {
+        if (lines[li].who !== 't' || !lines[li - 1] || lines[li - 1].who !== 's') continue;
+        const ss = saidSentences(lines[li].text);
+        const at = ss.findIndex((x, i) => i > 0 && LAWQ.test(x) && LAWQ.test(ss[i - 1]) && LAWQ.exec(x)[1].toLowerCase() !== LAWQ.exec(ss[i - 1])[1].toLowerCase());
+        if (at > 0) { const nm = LAWQ.exec(ss[at])[1]; lines.splice(li, 1, { who: 't', text: ss.slice(0, at).join(' ') }, { who: 's', text: sv ? 'Och ' + nm.charAt(0).toLowerCase() + nm.slice(1) + '?' : 'And the ' + nm + '?' }, { who: 't', text: ss.slice(at).join(' ') }); li += 2; }
+      }
+      // advice for the exam, said out of the blue after a long run of Yuki ("A good answer does not just spot techniques…"):
+      // Momo asks for it
+      const TIP = sv ? /^(?:Ett bra svar|På provet|Kom ihåg|Glöm inte|Tänk på att|Tips:)/ : /^(?:A good answer|In the exam|In an exam|Remember|Don't forget|Make sure|Tip:)/;
+      if ((sc.type === 'concept' || sc.type === 'example') && lines.length && lines[0].who === 't' && TIP.test(lines[0].text) && !askedTip) { lines.unshift({ who: 's', text: sv ? 'Något tips inför provet?' : 'Any tips for the exam?' }); askedTip = true; }
       sc.lines = lines.filter(l => l.text);
       sc.narration = sc.lines.map(l => l.text).join(' ');
       heard += flat(sc.narration);
@@ -1218,6 +1306,15 @@
       if (!sv) t = t.replace(/^((?:[A-Z][\w-]*\s+){0,3}[A-Z][\w-]*)\s+(built|founded|signed|created|formed|introduced|launched|invented|discovered|assassinated|elected|opened|closed|destroyed|torn down)\b/, (m, x, v) => (/^the\s/i.test(x) || !EVENT.test(' ' + x) ? '' : 'The ') + x + ' was ' + v);
       // "1945-1991, USA vs USSR, …" (a bullet that starts with years): the topic lasted from … to …
       if (topic) t = t.replace(/^(\d{3,4})\s*[-–]\s*(\d{3,4}),?\s+/, (m, a, b) => withAFor(sv)(topic).replace(/^the /, 'The ') + (sv ? ' pågick ' + a + '–' + b + ': ' : ' lasted from ' + a + ' to ' + b + ': '));                                                                  // happens in chloroplasts
+      // "USSR put missiles in Cuba, 13 days, closest to nuclear war": how long it lasted and what made it stand out, as a sentence
+      { const lb = /^([^:]{2,40}):\s+(.+)$/.exec(t), body = lb ? lb[2] : t, items = body.replace(/\.$/, '').split(/,\s*/);
+        const DUR = sv ? /^(?:ca |cirka |ungefär |nästan )?\d+(?:[.,]\d+)?\s+(?:dagar|dag|veckor|vecka|månader|månad|år|timmar|timme)$/i : /^(?:about |around |almost |nearly )?\d+(?:[.,]\d+)?\s+(?:days?|weeks?|months?|years?|hours?)$/i;
+        const SUP = sv ? /^(?:det |den )?(?:närmast|störst|först|sist|värst|bäst|längst|kortast|dödligast|största|första|sista|värsta|bästa|längsta)\b/i : /^(?:the )?(?:closest|nearest|biggest|largest|first|last|worst|best|longest|shortest|deadliest|most \w+)\b/i;
+        if (items.length >= 2 && wc(items[0]) >= 3 && items.slice(1).every(x => DUR.test(x.trim()) || SUP.test(x.trim()))) {
+          const tail = items.slice(1).map(x => x.trim()).map(x => DUR.test(x) ? (sv ? 'varade ' : 'lasted ') + x
+            : sv ? 'var ' + x : 'was ' + x.replace(/^(?:the )?(closest|nearest) to\b/i, 'the $1 the world came to').replace(/^(?!the )/i, 'the '));
+          t = (lb ? lb[1] + ': ' : '') + items[0] + '. ' + (sv ? 'Den ' : 'It ') + tail.join(AND) + '.';
+        } }
       const lab = /^([^:]{2,40}):\s+(.+)$/.exec(t);                                                                         // a, b, c -> a, b and c
       if (lab && (lab[2].match(/,/g) || []).length >= 1 && !/^(?:and|och)\b/.test(lab[2].slice(lab[2].lastIndexOf(', ') + 2)) && !/[=+→>]/.test(lab[2]) && wc(lab[1]) <= 4 && lab[2].split(/,\s*/).every(it => wc(it.replace(/^(?:meaning|alltså)\s/, '')) <= 6)) { const i = lab[2].lastIndexOf(', '); t = lab[1] + ': ' + lab[2].slice(0, i) + AND + lab[2].slice(i + 2); }
       t = cap1(t.replace(/\s+([,.;:])/g, '$1').replace(/,\s*,/g, ',').replace(/,\s*\./g, '.').replace(/,\s*$/, '').trim());
@@ -1419,14 +1516,27 @@
       const titleW = new Set(words(heading || '').concat(words(subj0 || '')).filter(w => !STOP.has(w)).map(stem));
       const labs = new Set(sents.map(x => String(x).split(':')[0].trim().toLowerCase()).filter(x => x && wc(x) <= 4));
       const freq = new Map(); sents.forEach(x => words(x).forEach(w => freq.set(w, (freq.get(w) || 0) + 1)));
-      const cand = new Map(), pairN = new Map(), verbCtx = new Set();
+      const cand = new Map(), pairN = new Map(), verbCtx = new Set(), fLabs = new Set();
       const pk = (a, b) => sv ? a + ' ' + b.replace(/(?:erna|arna|orna|en|et|na)$/, '') : stem(a) + ' ' + stem(b);
       const add = (d, sc) => { const p2 = d.toLowerCase().split(' '), k = p2.length === 2 ? pk(p2[0], p2[1]) : d.toLowerCase(); if (!cand.has(k) || cand.get(k).sc < sc || (cand.get(k).sc === sc && d.length < cand.get(k).d.length)) cand.set(k, { d, sc }); };
       // a word used as a verb somewhere ("that dissolve", "to integrate") is no thing to explain
       sents.forEach(x => { const tk = words(x); tk.forEach((w, i) => { if (/^(?:that|which|who|to|can|will|must|may|we|you|they|i|som|att|kan|ska|måste|vi|du|man)$/.test(tk[i - 1] || '')) verbCtx.add(w); }); });
       sents.forEach(x => { const tk = words(x); tk.forEach((w, i) => { if (tk[i + 1]) pairN.set(pk(w, tk[i + 1]), (pairN.get(pk(w, tk[i + 1])) || 0) + 1); }); });
-      const HARD = sv ? /^(?:jon|joner|jonerna|lackmus|indikator|indikatorer|vakuol|vakuolen|cellsaft|kromatid|kromatider|enzym|enzymer|katalysator|isotop|isotoper|osmos|diffusion|diskriminant|diskriminanten|derivata|derivatan|integral|asymptot|vektor|vektorer|tröghet|ideologi|ideologin|överskott|inflation|koloni|kolonier|monarki|feodalism|propaganda|reella|ligand|resonans|valens|elektronpar|kovalent|polär|molmassa|substansmängd|koncentration|neutralisation)$/
-        : /^(?:ion|ions|litmus|indicator|indicators|vacuole|vacuoles|chromatid|chromatids|enzyme|enzymes|catalyst|isotope|isotopes|osmosis|diffusion|discriminant|derivative|integral|asymptote|vector|vectors|inertia|ideology|surplus|inflation|colony|colonies|monarchy|feudalism|propaganda|ligand|ligands|resonance|valence|covalent|polar|neutralisation|neutralization|alkali|alkalis|tariff|embargo|treaty)$/;
+      String(text).split(/\n\s*\n/).slice(1).forEach(par => {
+        const f0 = (sentences(par)[0] || '').replace(/^[^:\n]{1,40}:\s*(?=\S)/, m => /[=+→]/.test(par.slice(m.length, m.length + 60)) ? '' : m);
+        const lab0 = /^([^:\n]{2,40}):\s*(.*)$/.exec(String(par).trim().split('\n')[0]);
+        // a label whose line is a formula, not a definition ("Neutralisation: acid + base → salt + water") is a word to explain
+        if (lab0 && /[=+→]|->/.test(lab0[2]) && wc(lab0[1]) <= 2) { add(lab0[1].trim().toLowerCase(), 2.4); fLabs.add(lab0[1].trim().toLowerCase()); return; }
+        const sj = (lab0 && wc(lab0[1]) <= 3 && !/\d/.test(lab0[1]) ? lab0[1].trim() : subjectOf(f0)).replace(/^(?:the|a|an|den|det|de|en|ett)\s+/i, '');
+        if (!sj || wc(sj) > 3 || /\d/.test(sj) || (wc(sj) >= 2 && sj.split(/\s+/).every(w => /^\p{Lu}/u.test(w)))) return;
+        const sjL = sj.toLowerCase().split(/\s+/), sjLast = sjL[sjL.length - 1];
+        if (sjL.length >= 2 && (verbForm(sjLast) || (verbish.get(sjLast) || 0) > (nounish.get(sjLast) || 0) || /^(?:spark|sparks|choose|chooses|make|makes|use|uses)$/.test(sjLast))) return;   // "poets choose", "the spark"
+        if (sjL.length === 1 && /^(?:spark|sparks|reason|reasons|answer|idea|ideas|thing|things|way|ways|part|parts|start|end)$/.test(sjLast)) return;
+        if (/^(?:Sverige|Storbritannien|Europa|Tyskland|England|Frankrike|Ryssland|Amerika|Kina|Japan)$/i.test(sj)) return;
+        add(sj.toLowerCase(), 2.4);
+      });
+      const HARD = sv ? /^(?:jon|joner|jonerna|lackmus|indikator|indikatorer|vakuol|vakuolen|cellsaft|kromatid|kromatider|enzym|enzymer|katalysator|isotop|isotoper|osmos|diffusion|diskriminant|diskriminanten|derivata|derivatan|integral|asymptot|vektor|vektorer|tröghet|ideologi|ideologin|överskott|inflation|koloni|kolonier|monarki|feodalism|propaganda|reella|ligand|resonans|valens|elektronpar|kovalent|polär|molmassa|substansmängd|koncentration|neutralisation|kloroplast|kloroplaster|klorofyll|cytoplasma|cytoplasman|klyvöppningar|ribosomer|mitokondrier|pigment)$/
+        : /^(?:ion|ions|litmus|indicator|indicators|vacuole|vacuoles|chromatid|chromatids|enzyme|enzymes|catalyst|isotope|isotopes|osmosis|diffusion|discriminant|derivative|integral|asymptote|vector|vectors|inertia|ideology|surplus|inflation|colony|colonies|monarchy|feudalism|propaganda|ligand|ligands|resonance|valence|covalent|polar|neutralisation|neutralization|alkali|alkalis|tariff|embargo|treaty|chloroplast|chloroplasts|chlorophyll|stomata|stoma|cytoplasm|ribosome|ribosomes|mitochondria|pigment|respiration|cytokinesis)$/;
       sents.forEach(x => (String(x).match(/[\p{L}'’-]+/gu) || []).forEach((w, i) => { const lw = w.toLowerCase(); if (HARD.test(lw)) add(lw, 1.6 + Math.min(freq.get(lw) || 0, 6) * 0.2); }));
       sents.forEach(x => String(x).split(/[:;,()=→]|->/).forEach(ch => {
         const tk = ch.match(/[\p{L}'’-]+/gu) || [];
@@ -1445,8 +1555,8 @@
       // "lone pairs" shares just "pairs" with it and is a word to explain. "centromere" and "centromeres" are one term.
       const seen = new Set();
       return [...cand.values()].sort((a, b) => b.sc - a.sc).filter(c => { const k = words(c.d).map(w => stem(sv ? w.replace(/(?:erna|arna|orna|er|ar|or|na|en|et)$/, '') : w.replace(/(ss|x|ch|sh)es$/, '$1').replace(/s$/, ''))).join(' '); if (seen.has(k)) return false; seen.add(k); return true; })
-        .filter(c => { const lw = words(c.d); return !/-/.test(c.d) && !lw.filter(w => !STOP.has(w)).every(w => titleW.has(stem(w))) && !(lw.length === 1 && /^(?:daughter|daughters|mother|parent|sister|brother)$/.test(lw[0])) && !/(?:ing|ande|ende)$/.test(lw[lw.length - 1]) && !(lw.length === 1 && /^(?:städerna|staden|städer|växtceller|växtcellen|djurceller|djurcellen|människorna|människor|landet|länderna|fabrikerna|fabriker|arbetarna|arbetare|maskinerna|maskiner|befolkningen|samhället|världen|eleverna|föremålet|föremål)$/.test(lw[0])) && !labs.has(c.d.toLowerCase()) && !defs.has(lw.filter(w => !STOP.has(w)).map(stem).join(' ')) && !GENERIC.has(lw[lw.length - 1]); })
-        .sort((a, b) => b.sc - a.sc).slice(0, 5).map(c => c.d);
+        .filter(c => { const lw = words(c.d); return !/-/.test(c.d) && !lw.filter(w => !STOP.has(w)).every(w => titleW.has(stem(w))) && !(lw.length === 1 && /^(?:daughter|daughters|mother|parent|sister|brother)$/.test(lw[0])) && !/(?:ing|ande|ende)$/.test(lw[lw.length - 1]) && !(lw.length === 1 && /^(?:städerna|staden|städer|växtceller|växtcellen|djurceller|djurcellen|människorna|människor|landet|länderna|fabrikerna|fabriker|arbetarna|arbetare|maskinerna|maskiner|befolkningen|samhället|världen|eleverna|föremålet|föremål)$/.test(lw[0])) && !(labs.has(c.d.toLowerCase()) && !fLabs.has(c.d.toLowerCase())) && !defs.has(lw.filter(w => !STOP.has(w)).map(stem).join(' ')) && !GENERIC.has(lw[lw.length - 1]); })
+        .sort((a, b) => b.sc - a.sc).slice(0, 6).map(c => c.d);
     }
     const termOf = s => { const ws = words(s).map(stem).join(' '); return strong.find(t => (' ' + ws + ' ').includes(' ' + t.key + ' ')); };
 
@@ -1880,6 +1990,10 @@
         pts.filter(x => x.pri === 3 && !soup(x) && !keepPts.has(x)).forEach(x => { const n = wc(x.text); if ((n <= budget || keepPts.size < 3) && keepPts.size < 8) { keepPts.add(x); budget -= n; } });
         [2, 1].forEach(pr => pts.filter(x => x.pri === pr && !soup(x) && !keepPts.has(x)).sort((a, b) => (score[b.i] || 0) - (score[a.i] || 0)).forEach(x => { const n = wc(x.text); if (n <= budget && keepPts.size < 8) { keepPts.add(x); budget -= n; } }));
         const recapPts = pts.filter(x => keepPts.has(x)).sort((a, b) => a.i - b.i);
+        // the text's last sentence was said just before the recap: Momo doesn't read it straight back
+        const lastPt = recapPts[recapPts.length - 1];
+        const flatS = x => String(x || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+        if (recapPts.length >= 3 && lastPt && !phasePts.includes(lastPt) && (lastPt.i === sents.length - 1 || (flatS(lastPt.text).endsWith(flatS(sents[sents.length - 1])) && flatS(sents[sents.length - 1]).length > 20))) recapPts.pop();
         if (recapPts.length >= 2) {
           recapNarr = T.recapLead + recapPts.map(x => x.text.replace(/^((?:\S+\s){1,4}?)(?:then|sedan|då)\s+/i, '$1')).join('. ') + '.';
           recapNames = [...new Set(recapPts.map(x => x.name).filter(x => { const lo = y => String(y || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); return x && lo(x) !== lo(heading || topic) && lo(x) !== lo(topic); }))].slice(0, 4);
@@ -2049,8 +2163,28 @@
       const all = flat(text);
       const room = s => (s.type === 'concept' || s.type === 'example') && (s.explain || []).length < 2;
       // an explanation's sentence that the text already says (nearly word for word) is left out
-      const textBags = sents.map(x => new Set(words(x)));
-      const said = x => { const b = words(x); return textBags.some(t => b.filter(w => t.has(w)).length >= Math.max(4, b.length * 0.7)); };
+      const cwds = x => words(x).filter(w => !STOP.has(w) && w.length > 1).map(stem);
+      const textBags = sents.map(x => new Set(cwds(x)));
+      const said = x => { const b = cwds(x); return textBags.some(t => b.filter(w => t.has(w)).length >= Math.max(3, b.length * 0.6)); };
+      // "Litmus is a dye that changes colour: it turns red in acids and blue in alkalis." after the text's "Litmus turns red
+      // in acids and blue in alkalis": only the new part ("Litmus is a dye that changes colour.") is said
+      const allBag = new Set(sents.flatMap(cwds).map(w => w.slice(0, 5)));
+      // …and only when that part says something new: "Litmus is a dye that changes colour" after "Indicators change colour"
+      // only adds "dye", which is no answer to "what's litmus?"
+      // A sentence that says what the word itself is ("Den resulterande kraften är summan av alla krafter…") is the point of
+      // the explanation: it goes only when the text says nearly all of it already; its tail that the text says is cut.
+      const coverOf = x => { const b = cwds(x); if (!b.length) return 1; return Math.max(...textBags.map(t => b.filter(w => t.has(w)).length / b.length)); };
+      const definesIt = (x, term) => { const f = String(term || '').toLowerCase().split(/\s+/)[0].slice(0, 5); return !!f && new RegExp('^(?:the |an? |den |det |de |en |ett )?' + f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i').test(x) && /^(?:\S+\s+){0,4}?(?:is|are|was|were|means|är|var|betyder|kallas)\s/i.test(x); };
+      const newPart = (x, term) => {
+        const hd = /^(.{12,}?)\s*(?:[:;–—]|,\s+(?:which|that|it|so|and it)\s)/.exec(x);
+        if (definesIt(x, term)) {
+          if (coverOf(x) >= 0.85) return '';
+          return hd && cwds(hd[1]).length >= 2 && coverOf(x.slice(hd[0].length)) >= 0.6 ? hd[1].replace(/[,;:\s]+$/, '') + '.' : x;
+        }
+        if (!said(x)) return x; if (!hd || cwds(hd[1]).length < 3 || said(hd[1])) return '';
+        const fresh = cwds(hd[1]).slice(1).filter(w => !allBag.has(w.slice(0, 5))); return fresh.length >= 2 ? hd[1].replace(/[,;:\s]+$/, '') + '.' : ''; };
+      const firstAt = it => { const m = re(it.term).exec(text); return m ? m.index : 1e9; };
+      exp.sort((a, b) => (b.kind === 'topic') - (a.kind === 'topic') || firstAt(a) - firstAt(b));
       const usedTexts = new Set(), usedPages = new Set();
       for (const it of exp) {
         if (wiki.length >= (opts.len === 'whole' && scenes.length >= 20 ? 6 : 4)) break;
@@ -2058,7 +2192,12 @@
         if (usedPages.has(String(it.page).toLowerCase()) || usedTexts.has(flat(it.text).slice(0, 80))) continue;
         if (X && X.defines && (X.defines(text, it.term, lg) || X.defines(text, bare(it.page), lg))) continue;
         if (all.includes(flat(it.text).slice(0, 80))) continue;
-        const own = (X && X.sentencesOf ? X.sentencesOf(it.text) : [it.text]).filter(x => !said(x)).join(' ').trim();
+        // the topic's own explanation answers "What actually is mitosis?" whole (the text's own sentences that only say it
+        // again are left out later); another explanation keeps only what is new, and a sentence that leans on one that was
+        // left out ("Living things use it to grow…", "It carries the cell's genes.") goes with it
+        const parts0 = X && X.sentencesOf ? X.sentencesOf(it.text) : [it.text], kept0 = [];
+        parts0.forEach((x, i) => { const k = it.kind === 'topic' ? x : newPart(x, it.term); kept0.push(k && i > 0 && !kept0[i - 1] && LEANS.test(k) ? '' : k); });
+        const own = kept0.filter(Boolean).join(' ').trim();
         if (!own) continue;
         const ns = [it.term, it.page].filter(w => bare(w));
         let sc = null, word = '';
@@ -2078,6 +2217,9 @@
     // one voice: "Put simply, friction is…" after the scene's own words
     if (!opts.duo) scenes.forEach(s => { (s.explain || []).forEach(e => { if (e.topic) s.narration = e.text + ' ' + s.narration; else s.narration += ' ' + (sv ? 'Enkelt uttryckt: ' : 'Put simply, ') + (named(e.text.split(/\s/)[0]) ? e.text : lcFirst(e.text)); }); });
     if (opts.duo) talkItThrough(scenes, { sv, homework, whole, term: duoTerm, isAre, withA, names: opts.duo, named, person: personName, past, text, pastText, cards: typeof allCards !== 'undefined' ? allCards : [] });
+    // Momo's questions name things too ("What actually is VSEPR theory?"): every line is read the way it is said ("vesper")
+    if (opts.duo && net && net.spoken) scenes.forEach(s => { (s.lines || []).forEach(l => { l.text = net.spoken(l.text, sv ? 'sv' : 'en'); }); s.narration = net.spoken(s.narration, sv ? 'sv' : 'en'); });
+    if (opts.duo) {}
     else for (let i = scenes.length - 1; i >= 0; i--) if (!String(scenes[i].narration || '').trim()) scenes.splice(i, 1);
     // the page shows at most 120 characters of board text: a longer one ends at a comma or a word, with "…", never mid-word
     const fitBoard = t => { if (t.length <= 118) return t; const m = /^(.{40,114}?)[,;:–—](?=\s)/.exec(t); return (m ? m[1].trim() : shortPhrase(t.replace(/…$/, ''), 112)) + '…'; };

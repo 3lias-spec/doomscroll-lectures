@@ -379,7 +379,10 @@
         // the letter A, not the word "a": before a variable ("u plus a t", "4 a c"), or after a number or a variable at the
         // end of a clause ("m a."). Before or after a number alone it stays the word: "a 10 minute walk", "In 1990 a war".
         const letterNext = /^[b-z]$/.test(nextRaw), maths = letterNext || ((/^\d+$/.test(prev) || /^[b-z]$/.test(prevRaw)) && !next);
-        if (t.text === 'a' || t.text === 'A') t.p = (LETTER_A_NEXT.has(next) || LETTER_A_NOUN.has(prev) || (LETTER_A_LABEL.has(prev) && /^(?:of|lies|has|was)$/.test(next)) || (!next && prev) || maths) ? get(golds, 'A') : 'ɐ';
+        // a formula spelled out letter by letter ("sodium hydroxide, N A O H", "N A C L"): the A after a capital letter is
+        // the letter too (it was said "en uh oh aitch", and a listener heard "NOH")
+        const spelled = t.text === 'A' && /^[B-HJ-Z]$/.test(prevRaw);
+        if (t.text === 'a' || t.text === 'A') t.p = (LETTER_A_NEXT.has(next) || LETTER_A_NOUN.has(prev) || (LETTER_A_LABEL.has(prev) && /^(?:of|lies|has|was)$/.test(next)) || (!next && prev) || maths || spelled) ? get(golds, 'A') : 'ɐ';
         else t.p = wordPhones(t.text, tag, ctx);
         if (t.p == null) t.p = '';
         ctx = nextCtx(ctx, t.p, t.text);

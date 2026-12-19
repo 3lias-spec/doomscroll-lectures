@@ -100,10 +100,11 @@
     let terms = [];
     try { terms = Array.isArray(opts.terms) ? opts.terms : root.DSLWriter && root.DSLWriter.keyTerms ? root.DSLWriter.keyTerms(text) : []; } catch (e) { terms = []; }
     const addT = q => { const k = String(q).toLowerCase(); if (!q || seen.has(k) || out.length >= MAX_NAMES + MAX_TERMS) return; seen.add(k); out.push({ q, kind: 'term' }); };
-    terms.slice(0, 5).forEach(t => { t = String(t || '').trim(); if (!t || t.split(' ').length > 3 || (GENERIC[lang] || GENERIC.en).test(t)) return;
+    terms.slice(0, 6).forEach(t => { t = String(t || '').trim(); if (!t || t.split(' ').length > 3 || (GENERIC[lang] || GENERIC.en).test(t)) return;
       addT(t);
       if (lang === 'sv') [t.replace(/(?:erna|arna|orna)$/, ''), t.replace(/an$/, 'a'), t.replace(/(?:en|et)$/, ''), t.replace(/(?:er|ar|or)$/, '')].filter(v => v !== t && v.length >= 4).slice(0, 2).forEach(addT);
-      else if (/[^s]s$/.test(t)) addT(t.replace(/s$/, ''));
+      else if (/ies$/.test(t)) addT(t.replace(/ies$/, 'y'));                          // "colonies": "colony"
+      else if (/[^su]s$/.test(t) && !/(?:is|us|ss)$/.test(t)) addT(t.replace(/s$/, ''));
     });
     return out;
   }
@@ -124,6 +125,11 @@
   }
   /** is an explanation about the same things as the text? It shares words with it, other than the name itself (two
       words, or one in a short text) */
+  /* a science word's article that shares no other word with the text ("An ion is an atom or a molecule that has an
+     electric charge…" for a text about acids) is still the right meaning when both are about science; a tool called
+     "spindle" in a text about cells is not */
+  const SCIENCE = /(?:^|[^\p{L}])(?:atoms?|molecules?|electrons?|protons?|neutrons?|charge|chemicals?|particles?|energy|cells?|organisms?|plants?|reactions?|substances?|elements?|compounds?|proteins?|tissues?|force|forces|mass|solution|liquid|gas|atomer|atom|molekyl(?:er)?|elektron(?:er)?|laddning|kemisk[at]?|partik(?:el|lar)|energi|cell(?:er|en)?|organism(?:er)?|växt(?:er)?|reaktion(?:er)?|ämne[nt]?|grundämne[nt]?|kraft(?:er)?|massa|lösning|vätska)(?![\p{L}])/iu;
+  const sameField = (expl, source) => SCIENCE.test(String(expl)) && SCIENCE.test(String(source));
   function relevant(expl, source, name, lang, min) {
     lang = lang || 'en';
     const own = bag(name, lang), a = bag(expl, lang), b = bag(source, lang);
@@ -138,7 +144,9 @@
   function defines(text, term, lang) {
     lang = lang === 'sv' ? 'sv' : 'en';
     const k = key(term, lang); if (!k) return false;
-    return String(text || '').split(/\n+/).some(p => sentencesOf(p).some(s => { const m = DEF[lang].exec(s.trim()); return !!m && key(m[1], lang) === k; }));
+    // "Glucose is used for respiration" says what it is for, not what it is
+    const NOTDEF = lang === 'sv' ? /^(?:också|inte|ofta|mycket|viktig|viktigt|används|behövs|gjord|gjort|del av)\b/i : /^(?:used|made|found|able|also|not|very|often|usually|mainly|important|needed|part of|different|similar|like|unlike)\b/i;
+    return String(text || '').split(/\n+/).some(p => sentencesOf(p).some(s => { const m = DEF[lang].exec(s.trim()); return !!m && key(m[1], lang) === k && !NOTDEF.test(m[2]); }));
   }
 
   /* ---------- the look-up ---------- */
@@ -162,7 +170,7 @@
   function itemOf(pg, site, w, source, lang) {
     if (!pg || pg.missing || pg.invalid || (pg.pageprops && Object.prototype.hasOwnProperty.call(pg.pageprops, 'disambiguation')) || !titleOk(pg.title)) return null;
     const text = extractText(pg.extract);
-    if (!text || !relevant(text, source, w.q + ' ' + pg.title, lang, w.kind === 'topic' ? 1 : 0)) return null;
+    if (!text || !(relevant(text, source, w.q + ' ' + pg.title, lang, w.kind === 'topic' ? 1 : 0) || (w.kind === 'term' && sameField(text, source)))) return null;
     return { term: w.q, text, page: pg.title, site, kind: w.kind };
   }
   /** the explanations for a text.
