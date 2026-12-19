@@ -707,7 +707,7 @@
       .replace(/(^|[^\w])([fghpqPE])\s*\((?=[^()]*\b[a-zA-Zθ]\b)/g, (m, p, w) => p + w + W.of + '(')
       .replace(/\)\s*([a-zA-Z])(?=\s*(?:$|[.,;:!?=+\-−×*\/)]))/g, ')' + W.times + '$1');
     t = t.replace(/\b([A-Z])(e\s*\^)/g, '$1 $2');                                                                  // Ce^(kt): C times e to the …
-    t = t.replace(/\^\s*\(\s*([a-zA-Zθ](?:\^\s*[23]|[²³])?)\s*\/\s*([234])\s*\)/g, (m, a, n) => '^(' + W.frac['1/' + n] + ' ' + a + ')');
+    // an exponent "x²/2" is said "x squared over 2", as it is said elsewhere, so the two sound the same
     if (lang === 'sv') t = t.replace(/\(\s*([a-zA-Z])\s*\/\s*2\s*\)/g, '$1 halva').replace(/(^|[\s=(±+\-−])([a-zA-Z])\s*\/\s*2(?![\d.)])/g, '$1$2 halva');
     t = t.replace(/\^\s*(?:\(\s*2\s*\)|2)(?!\d|\.\d)/g, W.sq).replace(/\^\s*(?:\(\s*3\s*\)|3)(?!\d|\.\d)/g, W.cube)
       .replace(/\^\s*\(([^()]{1,24})\)/g, (m, e) => W.pow + e).replace(/\^\s*(-?[\w.]+)/g, (m, e) => W.pow + e)
