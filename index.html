@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Doomscroll Lectures</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ffd23f'/%3E%3Ccircle cx='32' cy='38' r='18' fill='%232ec4b6'/%3E%3Ccircle cx='25' cy='34' r='4' fill='%23fff'/%3E%3Ccircle cx='39' cy='34' r='4' fill='%23fff'/%3E%3Cpath d='M32 8l18 7-18 7-18-7z' fill='%2316181d'/%3E%3C/svg%3E">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'sha256-DtZBNXvUerhHJnBV8uzwu7lKea9kF5o+dIngWKQfWEw=' 'sha256-j+4fP3JnQc7LLYrLBjnpAfxcNrIIpuRwImKdELD/+T4=' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co https://api.groq.com https://openrouter.ai https://api.elevenlabs.io https://en.wikipedia.org https://sv.wikipedia.org https://de.wikipedia.org https://fr.wikipedia.org https://es.wikipedia.org https://it.wikipedia.org https://nl.wikipedia.org https://da.wikipedia.org https://no.wikipedia.org https://fi.wikipedia.org https://pl.wikipedia.org https://pt.wikipedia.org https://commons.wikimedia.org https://upload.wikimedia.org https://simple.wikipedia.org; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'sha256-DtZBNXvUerhHJnBV8uzwu7lKea9kF5o+dIngWKQfWEw=' 'sha256-ptF4k6Z5Vt32jYhfWxHyo/HHwP2EOPpVn0KsCbCGqRs=' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co https://api.groq.com https://openrouter.ai https://api.elevenlabs.io https://en.wikipedia.org https://sv.wikipedia.org https://de.wikipedia.org https://fr.wikipedia.org https://es.wikipedia.org https://it.wikipedia.org https://nl.wikipedia.org https://da.wikipedia.org https://no.wikipedia.org https://fi.wikipedia.org https://pl.wikipedia.org https://pt.wikipedia.org https://commons.wikimedia.org https://upload.wikimedia.org https://simple.wikipedia.org; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="dsl-voice-server" content="">
 <script>
@@ -2028,14 +2028,14 @@ async function generate(focusLec) {
       // a conversation: each finished line in its speaker's voice (the same voices and words as the lecture's, so they are reused)
       const lns = [...text.matchAll(/\{"who":"([ts])","text":"((?:[^"\\]|\\.)*)"\}/g)];
       if (lns.length) {
-        for (; plDone < lns.length && plDone < 3000; plDone++) {
+        for (; plDone < lns.length && plDone < 6; plDone++) {          // the first lines only: the rest is voiced in order when the video opens
           let line = ''; try { line = cleanStr(JSON.parse('"' + lns[plDone][2] + '"'), 220); } catch (e) { continue; }
           if (line) window.app.tts.speak(line, lns[plDone][1] === 's' ? svData : pvData, 'pre:' + plDone).catch(() => {});
         }
         return;
       }
       const found = [...text.matchAll(/"narration"\s*:\s*"((?:[^"\\]|\\.)*)"/g)];
-      for (; pvDone < found.length && pvDone < MAX_SCENES; pvDone++) {
+      for (; pvDone < found.length && pvDone < Math.min(MAX_SCENES, 2); pvDone++) {
         let line = ''; try { line = cleanStr(JSON.parse('"' + found[pvDone][1] + '"'), 320); } catch (e) { continue; }
         if (line) window.app.tts.speak(line, pvData, 'pre:' + pvDone).catch(() => {});
       }
@@ -3107,14 +3107,29 @@ async function runJob(job) {
     const voice = await aiVoiceData(job.v), svoice = studentVoiceData(job.v);
     if (voice.cloud) voice.lang = RV().langTag(job.lec.language);
     VO.current = job;
-    // every scene is handed to the voice workers at once; they finish in order, several at a time
-    await Promise.all(job.lec.scenes.map(async (sc, i) => {
-      if (job.parts[i]) return;
-      const pcm = await voiceScene(sc, i, voice, svoice, job.key);
-      if (job.cancelled) throw new Error('cancelled');
-      job.parts[i] = pcm;
-      notify(job);
-    }));
+    /* Scenes are voiced in the order they are watched, two at a time (four for voices made on a server), and the scene the
+       viewer is waiting for always goes next (job.want). Handing every scene to the voice workers at once made the scene
+       being watched share the computer with the whole rest of the video: a busy or slower computer sat on "Voicing scene
+       2…" for minutes while later scenes got voiced first. */
+    const nS = job.lec.scenes.length, busy = new Set(); let nextI = 0;
+    const take = () => {
+      const w = job.want; if (w != null && w >= 0 && w < nS && !job.parts[w] && !busy.has(w)) return w;
+      while (nextI < nS && (job.parts[nextI] || busy.has(nextI))) nextI++;
+      return nextI < nS ? nextI++ : -1;
+    };
+    const lane = async () => {
+      for (let i = take(); i >= 0; i = take()) {
+        if (job.cancelled) throw new Error('cancelled');
+        busy.add(i);
+        try {
+          const pcm = await voiceScene(job.lec.scenes[i], i, voice, svoice, job.key);
+          if (job.cancelled) throw new Error('cancelled');
+          job.parts[i] = pcm;
+          notify(job);
+        } finally { busy.delete(i); }
+      }
+    };
+    await Promise.all(Array.from({ length: Math.max(1, Math.min(voice.cloud || voice.online ? 4 : 2, nS)) }, lane));
     if (job.cancelled) throw new Error('cancelled');
     VO.current = null;
     // one file with exact scene start times, for replays and exports
@@ -3179,15 +3194,46 @@ async function playAI(i, run) {
   if (run !== speechRun) return;
   P.credit = { kind: v.kind, preset: v.preset }; P.streaming = true; P.mode = 'audio'; P.wordsBy = []; P.turnsBy = [];
   const n = P.lec.scenes.length;
+  /* On a computer that makes the voice more slowly than the video plays, the video stopped at nearly every scene
+     ("Voicing scene 2…"). It waits once instead, until enough is voiced to play to the end without stopping, and says
+     how long; pressing Play again starts it at once. */
+  const skip = P.skipBuffer; P.skipBuffer = false;
+  if (!job.done && !skip && !isOnline(v) && !isCloud(v)) {
+    const secs = p => p ? p.length / 24000 : 0;
+    P.buffering = true; P.waiting = true; setScene(i); job.want = i;
+    try {
+      for (;;) {
+        if (run !== speechRun) return;
+        if (job.done || job.error || job.cancelled) break;
+        let k = i, ahead = 0; while (k < n && job.parts[k]) { ahead += secs(job.parts[k]); k++; }
+        let rest = 0; for (let q = k; q < n; q++) if (!job.parts[q]) rest += P.durs[q] || estDur(P.lec.scenes[q]);
+        const el2 = (performance.now() - (job.t0 || performance.now())) / 1000, made = job.parts.reduce((a2, p) => a2 + secs(p), 0);
+        const rate = el2 > 2 && made > 0 ? made / el2 : null;                      // seconds of voice made per second
+        const wait = rate ? Math.max(0, 1.15 * rest * (1 - rate) / rate - ahead) : null;
+        if (k > i && (rest === 0 || (rate && rate >= 1.15) || wait === 0)) break;
+        setStatus('#playStatus', 'Getting the voice ready (' + job.parts.filter(Boolean).length + ' of ' + n + ' scenes). The video starts by itself when it can play to the end without stopping, or press Play to start now.');
+        await sleep(1000);
+      }
+    } finally { P.buffering = false; if (run === speechRun) P.waiting = false; }
+  }
   for (let k = i; k < n; k++) {
-    setScene(k); P.audioProg = 0; P.waiting = !job.parts[k]; P.watched.add(k);
-    if (P.waiting) setStatus('#playStatus', 'Voicing scene ' + (k + 1) + ' of ' + n + '…');
+    setScene(k); P.audioProg = 0; P.waiting = !job.parts[k]; P.watched.add(k); job.want = k;
+    // a scene still being voiced: the status counts down instead of standing still
+    const tick = () => { if (!P.waiting || run !== speechRun) return; const d = job.parts.filter(Boolean).length;
+      setStatus('#playStatus', 'Voicing scene ' + (k + 1) + ' of ' + n + '… (' + d + ' of ' + n + ' scenes ready)'); };
+    let ticker = null;
+    if (P.waiting) { tick(); ticker = setInterval(tick, 1000); }
     let pcm;
     try { pcm = await waitScene(job, k); } catch (e) {
+      clearInterval(ticker);
       if (run !== speechRun) return;
       if (isCloud(v) && rvPaused()) { P.streaming = false; return playAI(k, run); }   // today's real voices ran out: the built-in voice takes over from here
-      P.mode = 'idle'; P.streaming = false; return;
+      P.mode = 'idle'; P.streaming = false; P.waiting = false;
+      // never left on "Voicing scene…" when the voice has stopped
+      setStatus('#playStatus', e && e.message && e.message !== 'cancelled' ? e.message : 'The voice stopped before scene ' + (k + 1) + ' was ready. Press Play to go on.', true);
+      return;
     }
+    clearInterval(ticker);
     if (run !== speechRun) return;
     P.waiting = false;
     const ab = T.getContext().rawContext.createBuffer(1, pcm.length, 24000); ab.copyToChannel(pcm, 0);
@@ -4099,7 +4145,7 @@ $('#genBtn').onclick = () => { if (voicesReadyFor(activeVoice())) window.app.tts
 // it already starts getting ready when text is pasted or typed, so the first scene is voiced sooner after "Make my video"
 let warmedAt = 0;
 $('#src').addEventListener('input', () => { const v = activeVoice(); if (Date.now() - warmedAt < 25000 || !voicesReadyFor(v) || generating) return; warmedAt = Date.now(); window.app.tts.warm(warmKind(v)).catch(() => {}); });
-$('#playBtn').onclick = () => { P.react = null; if (!P.lec._watchedXP) P.watched = new Set(); playFrom(P.mode === 'ended' ? 0 : P.idx); };
+$('#playBtn').onclick = () => { P.react = null; P.skipBuffer = !!P.buffering; if (!P.lec._watchedXP) P.watched = new Set(); playFrom(P.mode === 'ended' ? 0 : P.idx); };
 $('#stopBtn').onclick = () => { if (P.exporting && exportCancel) { stopPlayback(true); exportCancel(); return; } stopPlayback(false); };
 $('#prevBtn').onclick = () => { const playing = ['tts', 'speech', 'timed', 'audio'].includes(P.mode); if (playing) playFrom(Math.max(0, P.idx - 1)); else { P.mode = 'idle'; P.idx = Math.max(0, P.idx - 1); } };
 $('#nextBtn').onclick = () => { const playing = ['tts', 'speech', 'timed', 'audio'].includes(P.mode); const n = P.idx + 1; if (n >= P.lec.scenes.length) return; if (playing) playFrom(n); else { P.mode = 'idle'; P.idx = n; } };
