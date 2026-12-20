@@ -898,34 +898,51 @@
     lec.stats = { tokens: r.tokens, seconds: Math.round(r.seconds) };
     return lec;
   }
-  /* The Groq writer (engine/groqwriter.js): big open models on Groq's servers, with the viewer's own free key. Same
-     line format and parser as the on-device writer. Groq's free plan (8,000 tokens a minute) is handled here: a text
-     that is still too long is shortened further, a busy minute is waited out (up to a minute, counting down), a model
-     that is gone is swapped for the other one, and a hiccup is tried once more. A piece of a whole-text video is never
-     shortened: when it is too long, the next writer takes over. */
-  async function countdown(secs, job, signal, note) {
+  /* The Groq writer (engine/groqwriter.js): big open models on Groq's servers, either with the viewer's own free key
+     (via 'key') or through the app's own script server, which keeps the app owner's key, so nobody needs one (via
+     'server'). Same line format and parser as the on-device writer. Groq's free plan (8,000 tokens a minute per model)
+     is handled here: a text that is still too long is shortened further; a busy minute is waited out (up to a minute,
+     counting down), or through the server the other model writes instead; a model whose day is used up, or that is
+     gone, is swapped for the other one (and skipped until it is back); a hiccup is tried once more. A piece of a
+     whole-text video is never shortened: when it is too long, the next writer takes over. */
+  const dayOut = new Map();                              // 'via:model' -> until when its day is used up (or it is gone)
+  const isOut = (via, m) => { const k = via + ':' + m, t = dayOut.get(k); if (t && t <= Date.now()) dayOut.delete(k); return !!(t && t > Date.now()); };
+  async function countdown(secs, job, signal, note, via) {
     for (let left = Math.ceil(secs); left > 0; left--) {
-      emit('llm:status', { job, text: (note ? note + ' ' : '') + 'Groq\'s free plan allows only so much a minute. Trying again in ' + left + ' s…' });
+      emit('llm:status', { job, text: (note ? note + ' ' : '') + (via === 'server' ? 'The online AI writer is busy this minute. Trying again in ' : 'Groq\'s free plan allows only so much a minute. Trying again in ') + left + ' s…' });
       await sleepFor(1000, signal);
     }
   }
-  async function groqRun(cfg, job, signal) {
-    const P = PR(), G = self.DSLGroq, ids = G.MODELS.map(m => m.id);
-    const models = [ids.includes(cfg.groqModel) ? cfg.groqModel : ids[0]].concat(ids).filter((m, i, a) => a.indexOf(m) === i);
-    let mi = 0, budget = P.BUDGET.groq, shrunk = false, waited = false, retried = false, effort = '';
+  /** can the app's script server write now? (set up, reachable, and today's allowance not used up) */
+  async function serverOn(signal) {
+    const G = self.DSLGroq;
+    if (!G || !G.hasServer || !G.hasServer() || G.serverBlocked()) return false;
+    let inf = null; try { inf = await G.serverInfo({ signal }); } catch (e) { inf = null; }
+    return !!(inf && inf.ready && !G.serverBlocked());
+  }
+  async function groqRun(cfg, job, signal, via) {
+    via = via === 'server' ? 'server' : 'key';
+    const P = PR(), G = self.DSLGroq, sv = via === 'server';
+    let ids = G.MODELS.map(m => m.id);
+    if (sv) { let inf = null; try { inf = await G.serverInfo({ signal }); } catch (e) { inf = null; } if (inf && inf.models.length) ids = inf.models; }
+    const models = [!sv && ids.includes(cfg.groqModel) ? cfg.groqModel : ids[0]].concat(ids).filter((m, i, a) => a.indexOf(m) === i);
+    const other = from => { for (let k = 1; k < models.length; k++) { const j = (from + k) % models.length; if (!isOut(via, models[j])) return j; } return -1; };
+    let mi = models.findIndex(m => !isOut(via, m));
+    if (mi < 0) throw new G.GroqError('rate', (sv ? 'The online AI writer\'s' : 'Groq\'s') + ' free daily limit is used up for now.', { daily: true, server: sv });
+    let budget = P.BUDGET.groq, shrunk = false, waited = false, retried = false, swapped = false, effort = '';
     for (;;) {
       const model = models[mi], opts = Object.assign({}, cfg.opts || {}, { lang: cfg.lang, writer: 'groq', budget });
-      emit('llm:status', { job, text: (cfg.piece ? cfg.piece + ' ' : '') + 'Writing with Groq (' + G.modelName(model) + ')…' });
+      emit('llm:status', { job, text: (cfg.piece ? cfg.piece + ' ' : '') + (sv ? 'Writing with the online AI writer (' : 'Writing with Groq (') + G.modelName(model) + ')…' });
       let shown = -1;
       try {
-        const r = await G.write(P.messages(cfg.source, opts), { model, signal, effort, onText: text => {
+        const r = await G.write(P.messages(cfg.source, opts), { via: sv ? 'server' : undefined, model, signal, effort, onText: text => {
           const lec = P.parse(text, false, cfg.lang, opts.duo);
           if (lec.scenes.length !== shown) { shown = lec.scenes.length; showScenes(cfg, lec, job); }
         } });
         const lec = finished(P, r, cfg.lang, opts.duo);
         if (!enough(P, lec, cfg) && r.finish === 'length' && !effort) { effort = 'low'; continue; }   // careful reasoning used up the room: once more, quicker
-        if (!enough(P, lec, cfg)) throw new Error('Groq\'s script came out too short.');
-        if (!cfg.piece) complete(lec, cfg); lec.writer = 'groq'; credited(lec, opts);
+        if (!enough(P, lec, cfg)) throw new Error((sv ? 'The online AI writer' : 'Groq') + '\'s script came out too short.');
+        if (!cfg.piece) complete(lec, cfg); lec.writer = sv ? 'server' : 'groq'; credited(lec, opts);
         lec.stats = { tokens: r.tokens, seconds: Math.round(r.seconds), model: r.model };
         return lec;
       } catch (e) {
@@ -936,8 +953,13 @@
           budget = Math.max(2500, Math.floor(budget * (e.limit && e.requested ? Math.max(0.3, Math.min(0.85, (e.limit - 4700) / Math.max(1, e.requested - 4400))) : 0.55)));
           continue;
         }
-        if (c === 'rate' && !e.daily && !waited && e.retryAfter <= 65) { waited = true; await countdown(e.retryAfter, job, signal, cfg.piece); continue; }
-        if (c === 'model' && mi < models.length - 1) { mi++; continue; }
+        if ((c === 'rate' && e.daily) || c === 'model') {          // this model is done for the day, or gone: the other one
+          dayOut.set(via + ':' + model, Date.now() + (c === 'model' ? 86400 : Math.max(60, Math.min(86400, e.retryAfter || 3600))) * 1000);
+          const j = other(mi); if (j >= 0) { mi = j; continue; }
+          throw e;
+        }
+        if (c === 'rate' && sv && !swapped) { const j = other(mi); if (j >= 0) { swapped = true; mi = j; continue; } }
+        if (c === 'rate' && !waited && e.retryAfter <= 65) { waited = true; await countdown(e.retryAfter, job, signal, cfg.piece, via); continue; }
         if ((c === 'server' || c === 'stall' || c === 'net') && !retried) { retried = true; await sleepFor(2000, signal); continue; }
         throw e;
       }
@@ -972,7 +994,7 @@
      one after another, each told where it sits in the video and how the piece before ended. When a writer fails, the
      next one takes over the rest of the text, and the built-in writer covers anything no AI writer could. The pieces are
      joined into one script. */
-  const PIECE = { openrouter: 5000, groq: 3600, ai: 2400 };
+  const PIECE = { openrouter: 5000, groq: 3600, server: 3600, ai: 2400 };
   async function wholeRun(cfg, job, signal, writers, why) {
     const P = PR();
     let rest = wholeSource(cfg.source), wi = 0, prevEnd = '', filled = 0;
@@ -1025,15 +1047,18 @@
     aiwNote = '';
     const why = [];
     const by = (who, name) => { lastWriter = who; aiwNote = why.length ? why.join(' ') + ' ' + name + ' wrote this one instead.' : name + ' wrote this one.'; };
+    // 'offline': only the writers on this computer (nothing pasted leaves it); 'builtin': only the built-in writer
+    const online = cfg.writer !== 'builtin' && cfg.writer !== 'offline';
     if (isWhole(cfg) && cfg.writer !== 'builtin' && self.DSLAiPrompt && self.DSLAiPrompt.chunks && cfg.source) {
       // the AI writers that are set up, best first
       const ws = [];
-      if (self.DSLOpenRouter && self.DSLOpenRouter.hasKey()) ws.push({ id: 'openrouter', name: 'OpenRouter', run: orRun });
-      if (self.DSLGroq && self.DSLGroq.hasKey()) ws.push({ id: 'groq', name: 'Groq', run: groqRun });
+      if (online && self.DSLOpenRouter && self.DSLOpenRouter.hasKey()) ws.push({ id: 'openrouter', name: 'OpenRouter', run: orRun });
+      if (online && self.DSLGroq && self.DSLGroq.hasKey()) ws.push({ id: 'groq', name: 'Groq', run: (c, j, s) => groqRun(c, j, s, 'key') });
+      if (online && await serverOn(signal)) ws.push({ id: 'server', name: 'the online AI writer', run: (c, j, s) => groqRun(c, j, s, 'server') });
       if (self.DSLAiWriter) { let st = null; try { st = await self.DSLAiWriter.status(cfg.aiw || 'std'); } catch (e) { st = null; } if (st && st.state === 'ready') ws.push({ id: 'ai', name: 'the AI writer on this computer', run: aiwRun }); }
       if (ws.length) {
         const lec = await wholeRun(cfg, job, signal, ws, why);
-        const names = { openrouter: 'OpenRouter', groq: 'Groq', ai: 'The AI writer on this computer', 'built-in': 'The built-in writer' };
+        const names = { openrouter: 'OpenRouter', groq: 'Groq', server: 'The online AI writer (Groq)', ai: 'The AI writer on this computer', 'built-in': 'The built-in writer' };
         const used = lec.byWriter || [], filled = lec.filled || 0; delete lec.byWriter; delete lec.filled;
         lastWriter = lec.writer || 'built-in';
         aiwNote = !why.length ? (used.length > 1 && new Set(used).size > 1 ? used.filter((x, i) => used.indexOf(x) === i).map(x => names[x] || 'The built-in writer').join(' and ') + ' wrote this one.' : (names[lastWriter] || 'The built-in writer') + ' wrote this one.') : why.join(' ') + (used.length > 1 && new Set(used).size > 1 ? ' ' + (names[used[used.length - 1]] || 'The built-in writer') + ' wrote the rest.' : ' ' + (names[lastWriter] || 'The built-in writer') + ' wrote this one instead.');
@@ -1042,12 +1067,16 @@
         return JSON.stringify(lec);
       }
     }
-    if (cfg.writer !== 'builtin' && !isWhole(cfg) && self.DSLOpenRouter && self.DSLOpenRouter.hasKey() && self.DSLAiPrompt && cfg.source) {
+    if (online && !isWhole(cfg) && self.DSLOpenRouter && self.DSLOpenRouter.hasKey() && self.DSLAiPrompt && cfg.source) {
       try { const lec = await orRun(cfg, job, signal); by('openrouter', 'OpenRouter'); return JSON.stringify(lec); }
       catch (e) { if (signal.aborted) throw new Error('Cancelled.'); why.push(sentence(e)); }
     }
-    if (cfg.writer !== 'builtin' && !isWhole(cfg) && self.DSLGroq && self.DSLGroq.hasKey() && self.DSLAiPrompt && cfg.source) {
-      try { const lec = await groqRun(cfg, job, signal); by('groq', 'Groq'); return JSON.stringify(lec); }
+    if (online && !isWhole(cfg) && self.DSLGroq && self.DSLGroq.hasKey() && self.DSLAiPrompt && cfg.source) {
+      try { const lec = await groqRun(cfg, job, signal, 'key'); by('groq', 'Groq'); return JSON.stringify(lec); }
+      catch (e) { if (signal.aborted) throw new Error('Cancelled.'); why.push(sentence(e)); }
+    }
+    if (online && !isWhole(cfg) && self.DSLAiPrompt && cfg.source && await serverOn(signal)) {
+      try { const lec = await groqRun(cfg, job, signal, 'server'); by('server', 'The online AI writer (Groq)'); return JSON.stringify(lec); }
       catch (e) { if (signal.aborted) throw new Error('Cancelled.'); why.push(sentence(e)); }
     }
     if (cfg.writer !== 'builtin' && !isWhole(cfg) && self.DSLAiWriter && self.DSLAiPrompt && cfg.source) {

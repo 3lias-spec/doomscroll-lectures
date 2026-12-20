@@ -1,0 +1,3 @@
+# Your Groq API key (from console.groq.com/keys). The Deploy to Cloudflare button asks for it and stores it as an
+# encrypted secret. Never put a real key in this file or in any file you commit.
+GROQ_API_KEY=

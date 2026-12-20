@@ -1,0 +1,28 @@
+// Doomscroll Lectures script server, for Cloudflare Workers (the free plan is enough).
+// The Groq key is NOT in this file. The "Deploy to Cloudflare" button asks for it (it is listed in .dev.vars.example)
+// and Cloudflare keeps it as an encrypted secret named GROQ_API_KEY.
+// The settings under "vars" are used on every deploy: change them here (in your copy on GitHub).
+//   ALLOWED_ORIGINS            the app's web address (add ", null" to let the app opened from a downloaded folder use it too)
+//   DAILY_REQUESTS_PER_PERSON  requests each person may make per day (one request writes about a page of text)
+//   DAILY_REQUESTS_TOTAL       requests everyone together may make per day (Groq's free plan: 100 a day per model)
+//   MAX_CHARS_PER_REQUEST      the most text (instructions plus the text to teach) one request may send
+//   MAX_OUTPUT_TOKENS          the longest answer one request may ask for
+//   MODELS                     the Groq models the app may use, best first
+{
+  "name": "doomscroll-scripts",
+  "main": "src/index.js",
+  "compatibility_date": "2026-07-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "durable_objects": { "bindings": [{ "name": "ALLOWANCE", "class_name": "Allowance" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Allowance"] }],
+  "vars": {
+    "ALLOWED_ORIGINS": "https://3lias-spec.github.io",
+    "DAILY_REQUESTS_PER_PERSON": "20",
+    "DAILY_REQUESTS_TOTAL": "190",
+    "MAX_CHARS_PER_REQUEST": "40000",
+    "MAX_OUTPUT_TOKENS": "8192",
+    "MODELS": "openai/gpt-oss-120b, openai/gpt-oss-20b"
+  }
+}

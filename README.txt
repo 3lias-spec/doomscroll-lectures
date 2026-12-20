@@ -2,9 +2,10 @@ Doomscroll Lectures (stand-alone website)
 =========================================
 
 This folder is the whole app. It runs in the browser and needs no server code: voices, cloned voices, background
-removal and video export all run on the visitor's own device. Scripts too, unless you sign in to OpenRouter or connect
-Groq, and voices too, apart from real voices (see below). Pictures for history videos come from Wikipedia's picture
-library, and short explanations of the text's topic and headings from Wikipedia (see below).
+removal and video export all run on the visitor's own device. Scripts too, unless an online AI writes them (the app's
+own online AI writer once its script server is set up, or OpenRouter or Groq with your own account), and voices too,
+apart from real voices (see below). Pictures come from Wikipedia's picture library, and short explanations of the
+text's topic and headings from Wikipedia (see below).
 
 Put it online (free)
 - GitHub Pages: create a public repository, upload everything in this folder (keep the folders), then
@@ -22,16 +23,19 @@ How long a video is
   of dates, two things side by side, a bar chart of the text's own numbers, the parts of a whole, a quotation, the
   equations of each step, and graphs only in maths and the sciences.
 
-Real pictures in history videos
-- In a history video (and one about real places or art), a few scenes show the real picture of what they are about: a
-  painting of the storming of the Bastille, a map of a battle, a treaty, a portrait of Napoleon. The picture fills the
-  bubble with a slow documentary zoom, with the scene's heading as its caption and its credit under it.
+Real pictures
+- In every subject, about one scene in three shows the real picture of what it is about: in history, a painting of the
+  storming of the Bastille, a map of a battle, a treaty, a portrait of Napoleon; in science, a diagram of the stages of
+  mitosis, a model of a molecule, a photo of a volcano. The picture fills the bubble with a slow documentary zoom, with
+  the scene's heading as its caption and its credit under it; a diagram is shown whole and still on a light page.
 - The pictures come from Wikimedia Commons, Wikipedia's picture library, and only freely licensed ones are used: public
   domain, CC0, CC BY or CC BY-SA (never non-commercial or no-derivatives). A Creative Commons picture is used only when
   its artist is named; the artist and the licence are shown under it while it is on screen and written into the video
   file, so videos can be shared with the credit the licences ask for. The AI writers name the Wikipedia article for a
-  scene; with the built-in writer, the app picks a few scenes from the text's headings and names.
-- Wars and other violent topics only get paintings, maps, documents and portraits, never photos. Anything a picture's
+  scene; with the built-in writer, the app picks a few scenes from the text's topic, headings, defined words and names,
+  and keeps a picture only when its article is about the text's subject.
+- Wars and other violent topics only get paintings, maps, documents and portraits, never photos; bodies, illness and
+  medicine only get diagrams and drawings. Anything a picture's
   own description marks as gory, nude or a hate symbol is left out everywhere, and so are pictures of living people. A
   scene with no suitable picture keeps its usual board.
 - To find a picture, the app sends Wikipedia only the names it looks up (like "Storming of the Bastille"), never your
@@ -63,6 +67,13 @@ The built-in voices
   voices start from those.
 - The voice files Yuki and Momo use load once (about 125 MB) and are kept in your browser. Picking one of the Phonon
   voices loads its own files (about 90 MB) the first time. Nothing you write is sent anywhere to be voiced.
+
+The online AI writer (built in): not switched on in this copy yet
+- The app's online AI writer needs its script server (the script-server folder of the repository, a small Cloudflare
+  Worker that keeps the owner's Groq key secret). How to set it up is in script-server/README.md. Once its address is
+  in the app, OpenAI's open GPT-OSS models on Groq write everyone's scripts by default, with no account or key: about
+  20 parts a day per person (a part is about a page of text). The text you paste then goes through that server, which
+  keeps nothing, to Groq in the US. Settings -> Script writer -> "Only writers on this computer" keeps it here.
 
 Real voices (built in): not set up in this copy
 - Real voices need the app's voice server (the voice-server folder of the repository, a small Cloudflare Worker that

@@ -5,9 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Doomscroll Lectures</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ffd23f'/%3E%3Ccircle cx='32' cy='38' r='18' fill='%232ec4b6'/%3E%3Ccircle cx='25' cy='34' r='4' fill='%23fff'/%3E%3Ccircle cx='39' cy='34' r='4' fill='%23fff'/%3E%3Cpath d='M32 8l18 7-18 7-18-7z' fill='%2316181d'/%3E%3C/svg%3E">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'sha256-DtZBNXvUerhHJnBV8uzwu7lKea9kF5o+dIngWKQfWEw=' 'sha256-ptF4k6Z5Vt32jYhfWxHyo/HHwP2EOPpVn0KsCbCGqRs=' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co https://api.groq.com https://openrouter.ai https://api.elevenlabs.io https://en.wikipedia.org https://sv.wikipedia.org https://de.wikipedia.org https://fr.wikipedia.org https://es.wikipedia.org https://it.wikipedia.org https://nl.wikipedia.org https://da.wikipedia.org https://no.wikipedia.org https://fi.wikipedia.org https://pl.wikipedia.org https://pt.wikipedia.org https://commons.wikimedia.org https://upload.wikimedia.org https://simple.wikipedia.org; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'sha256-DtZBNXvUerhHJnBV8uzwu7lKea9kF5o+dIngWKQfWEw=' 'sha256-GDxm3czEyfJG31JUHLlm2Y84dNCtjhmTMwNhLB5Tm6s=' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co https://api.groq.com https://openrouter.ai https://api.elevenlabs.io https://en.wikipedia.org https://sv.wikipedia.org https://de.wikipedia.org https://fr.wikipedia.org https://es.wikipedia.org https://it.wikipedia.org https://nl.wikipedia.org https://da.wikipedia.org https://no.wikipedia.org https://fi.wikipedia.org https://pl.wikipedia.org https://pt.wikipedia.org https://commons.wikimedia.org https://upload.wikimedia.org https://simple.wikipedia.org; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="dsl-voice-server" content="">
+<meta name="dsl-script-server" content="">
 <script>
   window.MathJax = { svg: { fontCache: 'none' }, startup: { typeset: false }, loader: { load: [] }, tex: { packages: { '[-]': ['require', 'autoload', 'html'] }, maxBuffer: 4096, maxMacros: 500 }, options: { enableMenu: false, enableAssistiveMml: false, enableEnrichment: false, enableExplorer: false, renderActions: { addMenu: [], checkLoading: [], assistiveMml: [] } } };
 </script>
@@ -247,6 +248,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 20px 28px;color:var(--muted);fon
       <p class="hint" id="voiceHint"></p>
       <div class="setup" id="setupCard" hidden></div>
       <button class="btn primary" id="genBtn" type="button">Make my video</button>
+      <p class="hint" id="onlineNote" hidden>An AI writes your script online (OpenAI's open GPT-OSS models on Groq): the text you paste is sent to Groq for that, through the app's own server, which keeps nothing. To keep your text on this computer, change Settings → Script writer.</p>
       <p class="hint" id="aiNudge" hidden>Scripts explain things far better with an AI writer: sign in to OpenRouter for free (18 and older), connect Groq with your own key, or run one on your own graphics card. <button class="linkish" id="orNudgeBtn" type="button">Sign in with OpenRouter</button> <button class="linkish" id="groqNudgeBtn" type="button">Connect Groq</button> <button class="linkish" id="aiNudgeBtn" type="button">Set it up</button></p>
       <div class="bar" id="genBar" hidden><i id="genFill"></i></div>
       <p class="status" id="genStatus"></p>
@@ -318,8 +320,8 @@ footer{max-width:1240px;margin:0 auto;padding:0 20px 28px;color:var(--muted);fon
     <div><h3>Video theme</h3><p class="hint">A new theme unlocks every 100 XP.</p><div class="themes" id="themes"></div></div>
     <div class="model col" style="gap:8px">
       <h3>Pictures</h3>
-      <label class="check"><input type="checkbox" id="picsOn" checked> Show real pictures in history videos: paintings, maps, documents, portraits and photos from Wikipedia's picture library (Wikimedia Commons), freely licensed only, with the artist and licence shown under each picture</label>
-      <p class="hint">Wars and other violent topics only get paintings, maps, documents and portraits, never photos, and anything gory is left out. To find a picture, the app sends Wikipedia only the names it looks up (like "Storming of the Bastille"), never your text. Pictures need the internet while a video is made; then they are kept with the video in this browser.</p>
+      <label class="check"><input type="checkbox" id="picsOn" checked> Show real pictures: diagrams, models, photos, paintings, maps and portraits from Wikipedia's picture library (Wikimedia Commons), freely licensed only, with the artist and licence shown under each picture</label>
+      <p class="hint">Wars and other violent topics only get paintings, maps, documents and portraits, never photos; bodies, illness and medicine only get diagrams and drawings; anything gory is left out. To find a picture, the app sends Wikipedia only the names it looks up (like "Storming of the Bastille"), never your text. Pictures need the internet while a video is made; then they are kept with the video in this browser.</p>
     </div>
     <div class="model col" style="gap:8px">
       <h3>Explanations</h3>
@@ -328,7 +330,9 @@ footer{max-width:1240px;margin:0 auto;padding:0 20px 28px;color:var(--muted);fon
     </div>
     <div class="model col" style="gap:8px">
       <h3>Script writer</h3>
-      <label class="field">Script writer<select id="writerSel"><option value="auto">The best one that's set up: OpenRouter, Groq, the AI writer on this computer, then the built-in writer</option><option value="builtin">Only the built-in writer (instant, plainer scripts)</option></select></label>
+      <label class="field">Script writer<select id="writerSel"><option value="auto">The best one available: your own OpenRouter or Groq account, the app's online AI writer, the AI writer on this computer, then the built-in writer</option><option value="offline">Only writers on this computer (nothing you paste leaves it)</option><option value="builtin">Only the built-in writer (instant, plainer scripts)</option></select></label>
+      <p class="hint" id="ssRow" hidden><strong>Online AI writer</strong> (built in: no account, no key) <span class="pill" id="ssPill">Checking…</span></p>
+      <p class="hint" id="ssInfo" hidden></p>
       <p class="hint"><strong>OpenRouter</strong> (online, sign in once, free AI models, 18 and older) <span class="pill" id="orPill">Not signed in</span></p>
       <p class="hint" id="orInfo"></p>
       <div class="row"><button class="btn small" id="orSignIn" type="button">Sign in with OpenRouter</button><button class="linkish" id="orSignOut" type="button" hidden>Sign out</button></div>
@@ -1325,8 +1329,10 @@ const PIC = (() => {
       const k = Math.min(1, MAXSIDE / Math.max(bm.width, bm.height));
       if (k < 0.98) { try { const sm = await createImageBitmap(bm, { resizeWidth: Math.max(1, Math.round(bm.width * k)), resizeHeight: Math.max(1, Math.round(bm.height * k)), resizeQuality: 'high' }); bm.close(); bm = sm; } catch (e) { /* kept at full size */ } }
       const small = document.createElement('canvas'); small.width = 48; small.height = Math.max(1, Math.round(48 * bm.height / bm.width));
-      const sg = small.getContext('2d'); sg.imageSmoothingQuality = 'high'; sg.drawImage(bm, 0, 0, small.width, small.height);
-      const e = { bm, small, at: performance.now() };
+      const sg = small.getContext('2d', { willReadFrequently: true }); sg.imageSmoothingQuality = 'high'; sg.drawImage(bm, 0, 0, small.width, small.height);
+      // see-through pixels (a diagram drawn on nothing): it is shown on a white page, or its black lines would vanish
+      let clear = false; try { const d = sg.getImageData(0, 0, small.width, small.height).data; for (let i = 3; i < d.length; i += 4) if (d[i] < 245) { clear = true; break; } } catch (er) { clear = false; }
+      const e = { bm, small, clear, at: performance.now() };
       decoded.set(file, e);
       if (decoded.size > MAXDEC) { const old = [...decoded.entries()].filter(([f]) => f !== file).sort((a, c) => a[1].at - c[1].at)[0]; if (old) { try { old[1].bm.close(); } catch (er) { /* already gone */ } decoded.delete(old[0]); } }
       return e;
@@ -1368,15 +1374,34 @@ function picFileCredits() {
 }
 /* A scene's real picture fills the bubble: a slow documentary zoom and pan, the scene's heading as its caption and the
    picture's credit under it. A map, a document or a picture of a very different shape is shown whole, on a blurred copy
-   of itself; a portrait keeps the face in view. */
+   of itself; a portrait keeps the face in view. A diagram (or any picture drawn on nothing) is shown whole and still,
+   on a light page above the caption band, so its labels can be read. */
 function drawPicture(now, s, p, pic, X, Y, BW, BH) {
   const sc = s.screen || {}, ax = X + 20, ay = Y + 20, aw = BW - 40, ah = BH - 40;
   const still = P.mode === 'idle' || P.mode === 'ended', t = still ? 0 : clamp(p, 0, 1);
   const secs = P.sceneT != null ? P.sceneT : p * ((P.durs && P.durs[P.idx]) || 5), fade = still ? 1 : ease(secs / 0.6);
   const e = PIC.get(pic.file);
+  // the caption: the scene's heading, what the picture shows (its article, unless the heading says it already) and who
+  // made it, laid out first, so a diagram can be drawn above it
+  const head = sc.title || sc.big || pic.page || '', cr = self.DSLPictures ? self.DSLPictures.creditOf(pic) : 'Wikimedia Commons';
+  const nk = x => String(x || '').toLowerCase().replace(/^(?:the|a|an)\s+/, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const what = pic.page && nk(head) && !nk(head).includes(nk(pic.page)) && !nk(pic.page).includes(nk(head)) ? pic.page : '';
+  let fs = 60, lines = head ? layoutRich(head, aw - 80, '800 ' + fs + 'px ' + F.d) : [];
+  while (lines.length > 2 && fs > 40) { fs -= 4; lines = layoutRich(head, aw - 80, '800 ' + fs + 'px ' + F.d); }
+  lines = lines.slice(0, 3);
+  const extra = what ? 42 : 0, lh = Math.round(fs * 1.12), ch = lines.length * lh + 120 + extra, gy = ay + ah - ch - 50;
+  const capTop = ay + ah - 92 - extra - (lines.length ? (lines.length - 1) * lh + fs : 0) - 34;     // the top of the caption band
   g.save(); rr(ax, ay, aw, ah, 30); g.clip();
   g.fillStyle = '#101218'; g.fillRect(ax, ay, aw, ah);
-  if (e) {
+  const sheet = !!e && (pic.kind === 'diagram' || e.clear);
+  if (e && sheet) {
+    // a diagram is read, not looked at: all of it, still, on a light page above the caption band
+    const pad = 36, top = ay + pad, bh = Math.max(200, capTop - pad - top), iw = e.bm.width, ih = e.bm.height, k = Math.min((aw - 2 * pad) / iw, bh / ih);
+    g.globalAlpha = fade; g.fillStyle = '#f7f5ef'; g.fillRect(ax, ay, aw, ah);
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.drawImage(e.bm, ax + (aw - iw * k) / 2, top + (bh - ih * k) / 2, iw * k, ih * k);
+    g.globalAlpha = 1;
+  } else if (e) {
     const iw = e.bm.width, ih = e.bm.height, cover = Math.max(aw / iw, ah / ih), contain = Math.min(aw / iw, ah / ih);
     const flat = pic.kind === 'map' || pic.kind === 'document', whole = 1 - contain / cover > (flat ? 0.1 : 0.3);
     const zoom = 1 + (flat ? 0.04 : 0.08) * t, dir = P.idx % 2 ? 1 : -1;
@@ -1392,17 +1417,11 @@ function drawPicture(now, s, p, pic, X, Y, BW, BH) {
     g.drawImage(e.bm, dx, dy, dw, dh);
     g.globalAlpha = 1;
   }
-  // the caption on a dark fade: the scene's heading, what the picture shows (its article, unless the heading says it
-  // already) and who made it
-  const head = sc.title || sc.big || pic.page || '', cr = self.DSLPictures ? self.DSLPictures.creditOf(pic) : 'Wikimedia Commons';
-  const nk = x => String(x || '').toLowerCase().replace(/^(?:the|a|an)\s+/, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-  const what = pic.page && nk(head) && !nk(head).includes(nk(pic.page)) && !nk(pic.page).includes(nk(head)) ? pic.page : '';
-  let fs = 60, lines = head ? layoutRich(head, aw - 80, '800 ' + fs + 'px ' + F.d) : [];
-  while (lines.length > 2 && fs > 40) { fs -= 4; lines = layoutRich(head, aw - 80, '800 ' + fs + 'px ' + F.d); }
-  lines = lines.slice(0, 3);
-  const extra = what ? 42 : 0, lh = Math.round(fs * 1.12), ch = lines.length * lh + 120 + extra, gy = ay + ah - ch - 50;
-  const gr = g.createLinearGradient(0, gy, 0, ay + ah); gr.addColorStop(0, 'rgba(8,10,16,0)'); gr.addColorStop(0.4, 'rgba(8,10,16,.6)'); gr.addColorStop(1, 'rgba(8,10,16,.88)');
-  g.fillStyle = gr; g.fillRect(ax, gy, aw, ay + ah - gy);
+  if (sheet) { g.fillStyle = 'rgba(8,10,16,.95)'; g.fillRect(ax, capTop, aw, ay + ah - capTop); }       // a solid band: white text never lands on the light page
+  else {
+    const gr = g.createLinearGradient(0, gy, 0, ay + ah); gr.addColorStop(0, 'rgba(8,10,16,0)'); gr.addColorStop(0.4, 'rgba(8,10,16,.6)'); gr.addColorStop(1, 'rgba(8,10,16,.88)');
+    g.fillStyle = gr; g.fillRect(ax, gy, aw, ay + ah - gy);
+  }
   g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 10; g.textBaseline = 'alphabetic';
   if (lines.length) drawRich(lines, ax + 40, ay + ah - 92 - extra - (lines.length - 1) * lh, lh, '800 ' + fs + 'px ' + F.d, '#ffffff', 'left', 1);
   const fitText = (t, w) => { let c = t; while (g.measureText(c).width > w && c.length > 8) c = c.slice(0, -2); return c === t ? t : c.trim() + '…'; };
@@ -1902,7 +1921,7 @@ function cleanScreen(sc) {
 /* a scene's real picture (engine/pictures.js): before the look-up, the title of the Wikipedia article to look up; after
    it, what was found: the file (kept in this browser), its article, artist, year, licence (public domain, CC0, CC BY or
    CC BY-SA; a Creative Commons picture only with its artist, who is credited under it), kind and size */
-const PIC_KINDS = ['map', 'document', 'portrait', 'painting', 'photo', 'picture'];
+const PIC_KINDS = ['map', 'diagram', 'document', 'portrait', 'painting', 'photo', 'picture'];
 function cleanPic(v) {
   if (typeof v === 'string') { const q = self.DSLAiPrompt && self.DSLAiPrompt.pictureQuery ? self.DSLAiPrompt.pictureQuery(v) : cleanStr(v, 100); return q || undefined; }
   if (!v || typeof v !== 'object' || typeof v.file !== 'string') return undefined;
@@ -2071,12 +2090,13 @@ async function generate(focusLec) {
   } catch (e) {
     const msg = e instanceof SyntaxError ? 'The script came back garbled. Try again.' : String((e && e.message) || 'Something went wrong. Try again.');
     say(msg, true);
-  } finally { generating = false; btns.forEach(b => { if (b.isConnected) b.disabled = P.exporting && b.id === 'genBtn'; }); setTimeout(() => $('#genBar').hidden = true, 600); }
+  } finally { generating = false; btns.forEach(b => { if (b.isConnected) b.disabled = P.exporting && b.id === 'genBtn'; }); setTimeout(() => $('#genBar').hidden = true, 600); renderAiInfo(); }
 }
 
-/* Real pictures for history videos (engine/pictures.js): the scenes the writer named an article for (or, when it named
-   none, a few chosen from the text's headings and names) get that article's public-domain picture from Wikimedia
-   Commons, kept in this browser. Only the names looked up go to Wikipedia. A scene without a picture keeps its board. */
+/* Real pictures for every subject (engine/pictures.js): the scenes the writer named an article for (or, when it named
+   none, a few chosen from the text's topic, headings, defined words and names) get that article's freely licensed
+   picture from Wikimedia Commons: a painting or a map in history, a diagram, a model or a photo in science. They are
+   kept in this browser. Only the names looked up go to Wikipedia. A scene without a picture keeps its board. */
 async function addPictures(lec, src, opts, say) {
   const X = self.DSLPictures;
   const strip = () => lec.scenes.forEach(s => { if (s.screen && s.screen.pic) delete s.screen.pic; });
@@ -2087,7 +2107,8 @@ async function addPictures(lec, src, opts, say) {
     const asked = lec.scenes.filter(s => s.screen && typeof s.screen.pic === 'string').length;
     if (!asked) return '';
     say('Finding pictures on Wikipedia…');
-    const r = await X.resolve(lec, picIO(), { lang: named ? 'en' : String(lec.language || 'en').slice(0, 2).toLowerCase(), source: src, signal: genAbort ? genAbort.signal : null, max: 16,
+    const history = !!(self.DSLAiPrompt && self.DSLAiPrompt.pictureTopic && self.DSLAiPrompt.pictureTopic(src));
+    const r = await X.resolve(lec, picIO(), { lang: named ? 'en' : String(lec.language || 'en').slice(0, 2).toLowerCase(), source: src, topic: lec.title || '', check: !named && !history, signal: genAbort ? genAbort.signal : null, max: 16,
       onProgress: (d, n) => say('Finding pictures on Wikipedia (' + d + ' of ' + n + ')…') });
     if (r.found) return ' ' + r.found + (r.found === 1 ? ' picture' : ' pictures') + ' from Wikipedia.';
     if (r.offline) return ' (No pictures: Wikipedia couldn\'t be reached.)';
@@ -3698,7 +3719,8 @@ $('#checkBtn').onclick = async () => {
       : g.state === 'off' || g.remembered === 'off' ? 'not used for cloned voices: ' + (g.reason || g.rememberedReason || 'it did not work here')
       : 'will be tried for cloned voices the next time one speaks'));
     row('storage', 'Browser storage', c.storage ? 'works' : 'not available, so voices are downloaded again on each visit');
-    row('claude', 'Script writer', S.writer === 'builtin' ? 'the built-in writer (set in Settings), works offline' : self.DSLOpenRouter && self.DSLOpenRouter.hasKey() ? 'OpenRouter free AI models with your own account, online: the text you paste goes to OpenRouter' : self.DSLGroq && self.DSLGroq.hasKey() ? 'Groq (' + self.DSLGroq.modelName(S.groqModel || self.DSLGroq.MODELS[0].id) + ') with your own key, online: the text you paste goes to Groq' : c.aiw && c.aiw.state === 'ready' ? 'the AI writer (' + c.aiw.model + ') on your graphics card, works offline' : c.ai === 'available' ? 'Chrome\'s built-in AI on this computer, works offline' : 'the built-in writer, works offline' + (c.aiw && (c.aiw.state === 'not-set-up' || c.aiw.state === 'partial') ? '. Set up the AI writer in Settings for much better explanations' : c.aiw && c.aiw.state === 'no-gpu' ? '. The AI writer needs a graphics card that web pages can use (WebGPU)' : ''));
+    const ssOk = S.writer !== 'offline' && self.DSLGroq && self.DSLGroq.hasServer && self.DSLGroq.hasServer() && !self.DSLGroq.serverBlocked();
+    row('claude', 'Script writer', S.writer === 'builtin' ? 'the built-in writer (set in Settings), works offline' : S.writer !== 'offline' && self.DSLOpenRouter && self.DSLOpenRouter.hasKey() ? 'OpenRouter free AI models with your own account, online: the text you paste goes to OpenRouter' : S.writer !== 'offline' && self.DSLGroq && self.DSLGroq.hasKey() ? 'Groq (' + self.DSLGroq.modelName(S.groqModel || self.DSLGroq.MODELS[0].id) + ') with your own key, online: the text you paste goes to Groq' : ssOk ? 'the online AI writer (GPT-OSS on Groq, through the app\'s script server), online: the text you paste goes to Groq' : c.aiw && c.aiw.state === 'ready' ? 'the AI writer (' + c.aiw.model + ') on your graphics card, works offline' : c.ai === 'available' ? 'Chrome\'s built-in AI on this computer, works offline' : 'the built-in writer, works offline' + (c.aiw && (c.aiw.state === 'not-set-up' || c.aiw.state === 'partial') ? '. Set up the AI writer in Settings for much better explanations' : c.aiw && c.aiw.state === 'no-gpu' ? '. The AI writer needs a graphics card that web pages can use (WebGPU)' : ''));
     row('saving', 'Saving files', c.saving ? 'available' : 'not available in this view');
     setStatus('#checkStatus', 'Done.'); $('#checkCopy').hidden = false;
   } catch (e) { setStatus('#checkStatus', cleanErr(e), true); }
@@ -3747,12 +3769,33 @@ let aiwAbort = null;
   sel.addEventListener('change', () => { S.aiwModel = sel.value; save(); renderAiInfo(); });
 })();
 const AIW_NUDGE = $('#aiNudge') ? $('#aiNudge').firstChild.textContent : '';
+/* the app's online AI writer (engine/groqwriter.js through script-server/): shown only when this copy of the app has
+   a script server. Returns whether it can write right now. */
+async function renderServer() {
+  const G = self.DSLGroq, has = !!(G && G.hasServer && G.hasServer());
+  $('#ssRow').hidden = $('#ssInfo').hidden = !has; if (!has) return false;
+  const off = S.writer === 'builtin' || S.writer === 'offline', pill = $('#ssPill');
+  if (off) {                                     // not even asked how much is left: nothing goes to the server
+    pill.textContent = 'Off'; pill.className = 'pill';
+    $('#ssInfo').textContent = 'Big open AI models (OpenAI\'s GPT-OSS, on Groq) can write your scripts through the app\'s own script server, with nothing to set up. It is off because of the choice above, so nothing you paste leaves this computer.';
+    return false;
+  }
+  let inf = null; try { inf = await G.serverInfo(); } catch (e) { inf = null; }
+  const b = G.serverBlocked(), ok = !!(inf && inf.ready && !b);
+  pill.textContent = ok ? 'Ready' : b && b.why === 'used' ? 'Used up for today' : inf || b ? 'Not working right now' : 'Can\'t be reached';
+  pill.className = 'pill' + (ok ? ' mastered' : '');
+  $('#ssInfo').textContent = 'Big open AI models (OpenAI\'s GPT-OSS, on Groq) write your scripts, explaining things in their own words. Nothing to set up: they run through the app\'s own script server. '
+    + (b && b.message ? b.message + ' ' : inf && inf.left != null ? 'Today you can still have ' + inf.left + (inf.left === 1 ? ' part' : ' parts') + ' written (a part is about a page of your text; the allowance starts again at midnight UTC). ' : '')
+    + 'The text you paste goes through that server, which keeps nothing, to Groq (in the US), which writes the script. To keep your text on this computer, choose "Only writers on this computer" above.';
+  return ok;
+}
 /* the script writer settings: the AI writer (an open model on this computer's graphics card) comes first; Chrome's
    built-in AI is only offered on computers that can't run it */
 async function renderAiInfo() {
   const sel = $('#writerSel'); if (!sel) return;
-  sel.value = S.writer === 'builtin' ? 'builtin' : 'auto';
+  sel.value = S.writer === 'builtin' || S.writer === 'offline' ? S.writer : 'auto';
   const W = window.app.llm.ai, inf = W ? W.info(aiwKey()) : null;
+  const ssOn = await renderServer();
   let st = { state: 'no-model' }; try { if (W) st = await W.status(aiwKey()); } catch (e) { /* unknown */ }
   const gbs = n => (n / 1e9).toFixed(1) + ' GB', busy = !!aiwAbort, size = inf ? gbs(inf.bytes) : '';
   const pill = $('#aiwPill');
@@ -3768,7 +3811,9 @@ async function renderAiInfo() {
   $('#aiwCancel').hidden = !busy; $('#aiwModel').disabled = busy;
   $('#aiwRemove').hidden = busy || !(st.stored > 0);
   const groqOn = !!(self.DSLGroq && self.DSLGroq.hasKey()) || !!(self.DSLOpenRouter && self.DSLOpenRouter.hasKey());
-  $('#aiNudge').hidden = !(S.writer !== 'builtin' && !groqOn && st.state !== 'ready');
+  const online = S.writer !== 'builtin' && S.writer !== 'offline';
+  $('#aiNudge').hidden = !(online && !groqOn && !ssOn && st.state !== 'ready');      // someone who chose to stay on this computer isn't nudged online
+  $('#onlineNote').hidden = !(online && ssOn && !groqOn);
   const nb = $('#aiNudgeBtn'); nb.hidden = busy || !(st.state === 'not-set-up' || st.state === 'partial');
   if (!busy) { nb.textContent = st.state === 'partial' ? 'Finish setting up the graphics-card writer' : 'Use my graphics card (' + size + ', once)'; $('#aiNudge').firstChild.textContent = AIW_NUDGE; }
   renderGroq(); renderOR();
@@ -3860,7 +3905,8 @@ function renderGroq(note) {
   const model = G.modelName($('#groqModel').value || G.MODELS[0].id);
   $('#groqInfo').textContent = note || (on
     ? 'Groq writes your scripts with ' + model + ', using your key ending ' + G.hint() + '. The text you paste is sent to Groq (in the US) to write each script, and Groq says it doesn\'t keep it. Your key stays in this browser and only ever goes to Groq. The free plan covers about one video a minute and dozens a day.'
-    : 'Groq runs big open AI models (OpenAI\'s GPT-OSS) on its own fast servers: a script takes a few seconds and explains far better than the writers below. It needs your own free Groq key. When Groq writes, the text you paste is sent to Groq (in the US) to write the script; Groq says it doesn\'t keep it. Your key stays in this browser and only ever goes to Groq.');
+    : (G.hasServer && G.hasServer() ? 'You don\'t need a key: the online AI writer above already uses Groq. Your own free key gives you your own daily allowance on top. ' : 'Groq runs big open AI models (OpenAI\'s GPT-OSS) on its own fast servers: a script takes a few seconds and explains far better than the writers below. It needs your own free Groq key. ')
+      + 'When Groq writes with your key, the text you paste is sent to Groq (in the US) to write the script; Groq says it doesn\'t keep it. Your key stays in this browser and only ever goes to Groq.');
 }
 $('#groqKey').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('#groqSave').click(); } });   // paste, then Enter
 $('#groqShow').addEventListener('click', () => { const i = $('#groqKey'); const show = i.type === 'password'; i.type = show ? 'text' : 'password'; $('#groqShow').textContent = show ? 'Hide' : 'Show'; });

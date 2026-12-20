@@ -789,11 +789,13 @@
     const level = opts.level || 'a 15-year-old';
     const src = String(source || '').replace(/<\/?\s*source\s*>/gi, ' ');
     const kind = kindOf(src), short = opts.writer === 'groq';
-    // real pictures (engine/pictures.js): a history text may name a Wikipedia article for a scene. For Groq the text is
-    // shortened by as much as those lines take, so the answer keeps its room.
-    const photo = !!opts.pictures && kind !== 'maths' && pictureTopic(src);
+    // real pictures (engine/pictures.js): the writer may name a Wikipedia article for a scene: paintings, maps and
+    // portraits in history, diagrams, models and photos in the other subjects. For Groq the text is shortened by as
+    // much as those lines take, so the answer keeps its room.
+    const photo = !!opts.pictures && src.trim().length >= 80;
+    const photoLine = photo && pictureTopic(src) ? PHOTO_LINE : PHOTO_LINE_ANY;
     const ref = referenceOf(opts.explain, src, opts);
-    const budget = (opts.budget || BUDGET[opts.writer] || BUDGET.local) - (photo && short ? PHOTO_LINE.length + PHOTO_RULE.length + 2 : 0) - (ref && short ? ref.length + REF_RULE.length + 30 : 0);
+    const budget = (opts.budget || BUDGET[opts.writer] || BUDGET.local) - (photo && short ? photoLine.length + PHOTO_RULE.length + 2 : 0) - (ref && short ? ref.length + REF_RULE.length + 30 : 0);
     const fitted = whole ? tidyText(src) : fit(src, budget, opts.focus);          // a whole-text part is never shortened
     const srcWords = (fitted.match(/\S+/g) || []).length;
     const wWords = Math.max(60, Math.round(srcWords * 0.75)), wScenes = Math.max(2, Math.round(wWords / (duo ? 40 : 34)));
@@ -863,7 +865,7 @@
       'PARTS: <the whole> : <part> = <what it is or does> ; <part> = <what it is or does> (2 to 6 parts of one thing)',
       'CHART: <what is measured (unit)> ; <label> = <number> ; <label> = <number> (2 to 6 bars, only with real numbers from the source, never made up)',
       'QUOTE: "<the exact words>" — <who said or wrote them> (a real quotation from the source, at most 25 words)',
-      photo ? PHOTO_LINE : '',
+      photo ? photoLine : '',
       'FORMULA: <an equation in LaTeX> (up to 3 in a scene, one per step of working)',
       kind === 'maths' ? 'GRAPH: <y = a function of x | x from a to b | points (x, y)> (only in maths, physics, chemistry or economics, for a real function with numbers)' : '',
       duo ? 'T: <what ' + T + ' says out loud, in words only: no symbols, no LaTeX>' : '',
@@ -1140,6 +1142,7 @@
   }
   // the PHOTO line: the writer names the Wikipedia article whose picture fits a scene
   const PHOTO_LINE = 'PHOTO: <the exact title of the English Wikipedia article about the one event, place, person, building or document the scene is about> (history and real places: in about one scene in three)';
+  const PHOTO_LINE_ANY = 'PHOTO: <the exact title of the English Wikipedia article whose picture or diagram shows the one thing the scene is about: a structure, process, living thing, object, place or person, like Mitochondrion or Water cycle> (in about one scene in three, never in a scene with a FORMULA)';
   const PHOTO_RULE = 'With PHOTO, the board shows that article\'s real picture, with HEAD as its caption; still write the scene\'s other board lines, for when no picture is found.';
   const PHOTO_SCENE_DUO = ['SCENE: concept | idle', 'HEAD: How we found out', 'PHOTO: Joseph Priestley',
     'TIMELINE: 1771: Priestley: plants refresh the air ; 1779: Ingenhousz: only in light',
